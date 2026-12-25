@@ -462,3 +462,29 @@
   @media(prefers-reduced-motion: reduce){
     .promo-track,.promo-bar::after,.discount-badge{animation:none !important;}
   }
+
+  /* Home: the loose diamond hero and the shape links */
+  .stone-hero{background:#15130F; color:#F5F1E9; overflow:hidden;}
+  .stone-hero-inner{max-width:1180px; margin:0 auto; padding:48px 28px 60px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.05fr); gap:24px 48px; align-items:center;}
+  .stone-hero .eyebrow{color:#E3C583;}
+  .stone-hero h1{color:#F5F1E9; font-size:clamp(2.6rem,5vw,4.2rem); max-width:12ch;}
+  .stone-hero .hero-copy{color:#C9C2B4; margin-top:22px; max-width:44ch; font-size:1.08rem; line-height:1.6;}
+  .stone-hero .hero-proof{color:#9E978A; margin-top:22px; font-size:0.88rem;}
+  .btn-light{background:#F5F1E9; color:#15130F;}
+  .btn-light:hover{background:#FFFFFF; transform:translateY(-2px);}
+  .stone-hero-art{display:flex; justify-content:center; align-items:center;}
+  .stone-hero-art picture{display:block; width:100%; max-width:600px;}
+  .stone-hero-art img{display:block; width:100%; height:auto;
+    -webkit-mask-image:radial-gradient(circle closest-side, #000 90%, transparent 100%); mask-image:radial-gradient(circle closest-side, #000 90%, transparent 100%);}
+  @media(max-width:860px){
+    .stone-hero-inner{grid-template-columns:1fr; padding:12px 20px 44px; gap:8px;}
+    .stone-hero-art{order:-1;}
+    .stone-hero-art picture{max-width:260px;}
+    .stone-hero h1{font-size:clamp(2.2rem,9vw,2.8rem);}
+  }
+  .shape-grid{max-width:1120px; margin:0 auto; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:1px; background:var(--line); border:1px solid var(--line);}
+  .shape-link{display:flex; flex-direction:column; align-items:center; gap:12px; padding:28px 10px 24px; background:var(--card-bg); color:var(--charcoal-soft); font-size:0.95rem;}
+  .shape-link svg{width:64px; height:64px; color:var(--charcoal-soft); transition:color .2s ease;}
+  .shape-link:hover, .shape-link:focus-visible{color:var(--charcoal);}
+  .shape-link:hover svg, .shape-link:focus-visible svg{color:var(--gold-deep);}
+  @media(max-width:760px){ .shape-link{padding:14px 2px 12px; gap:8px; font-size:0.76rem;} .shape-link svg{width:38px; height:38px;} }
