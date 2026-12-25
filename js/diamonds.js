@@ -14,7 +14,14 @@
     sampleFile: 'data/sample-diamonds.csv',
     photoFolder: 'images/diamonds/', // photos named by stock number, e.g. images/diamonds/A1234.jpg
     pageSize: 60,
-    xlsxLib: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'
+    xlsxLib: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
+    // stock in Supabase (table "diamonds"). This is the public "anon" key: it can only read what the table's rules allow.
+    supabase: {
+      url: 'https://mipngqdpapqbwjrdowpp.supabase.co',
+      key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1pcG5ncWRwYXBxYndqcmRvd3BwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgyMDA5MTAsImV4cCI6MjExMzc3NjkxMH0.jZVVBI9RoHhs_pzr7OXLv7hyfNEyARcjQJeCjko2m_0',
+      table: 'diamonds',
+      bucket: 'diamonds' // public photo bucket; a plain file name in image_url points here
+    }
   };
 
   // ---------- columns: the stock file's own header names are matched to these fields (first match wins) ----------
@@ -121,6 +128,50 @@
     }
     if(cell !== '' || row.length){ row.push(cell); rows.push(row); }
     return rows.map(function(r){ return r.map(function(c){ return { t: c.trim(), l: '' }; }); });
+  }
+
+  // ---------- stock from Supabase (table "diamonds"; columns such as stock_no, carat, image_url) ----------
+  var DB_SKIP = { id: 1, created_at: 1, updated_at: 1, is_active: 1, extra: 1 };
+  function fetchSupabase(){
+    var sb = CONFIG.supabase;
+    if(!sb || !sb.url || !sb.key || !window.fetch) return Promise.resolve(null);
+    var all = [], size = 1000, total = -1;
+    var base = sb.url.replace(/\/$/, '') + '/rest/v1/' + encodeURIComponent(sb.table) + '?select=*&order=id.asc';
+    function page(){
+      return fetch(base + '&limit=' + size + '&offset=' + all.length, {
+        headers: { apikey: sb.key, Authorization: 'Bearer ' + sb.key, Prefer: 'count=exact' }
+      }).then(function(r){
+        if(!r.ok) return null; // no table yet, or not readable: use the stock file instead
+        var m = /\/(\d+)\s*$/.exec(r.headers.get('Content-Range') || '');
+        if(m) total = +m[1];
+        return r.json().then(function(list){
+          if(!Array.isArray(list)) return null;
+          all = all.concat(list);
+          var more = list.length > 0 && (total >= 0 ? all.length < total : list.length === size);
+          return more && all.length < 20000 ? page() : all;
+        });
+      });
+    }
+    return page().then(function(list){ return list && list.length ? jsonTable(list) : null; }).catch(function(){ return null; });
+  }
+  function jsonTable(list){
+    var sb = CONFIG.supabase, keys = [], more = [];
+    var files = sb.url.replace(/\/$/, '') + '/storage/v1/object/public/' + (sb.bucket || 'diamonds') + '/';
+    list.forEach(function(o){
+      Object.keys(o).forEach(function(k){ if(!DB_SKIP[k] && keys.indexOf(k) < 0) keys.push(k); });
+      if(o.extra && typeof o.extra === 'object') Object.keys(o.extra).forEach(function(k){ if(more.indexOf(k) < 0) more.push(k); });
+    });
+    var nice = function(k){ k = k.replace(/_/g, ' '); return k.charAt(0).toUpperCase() + k.slice(1); };
+    var cell = function(k, v){
+      // a plain file name in a photo, video or certificate column is a file in the storage bucket
+      if(v != null && /^(image_url|video_url|cert_url)$/.test(k) && String(v).trim() && !/^(https?:)?\/\//i.test(String(v).trim())){
+        v = files + String(v).trim().replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
+      }
+      return { t: v == null ? '' : String(v), l: '', v: typeof v === 'number' ? v : null };
+    };
+    return [keys.map(function(k){ return { t: nice(k), l: '' }; }).concat(more.map(function(k){ return { t: k, l: '' }; }))].concat(list.map(function(o){
+      return keys.map(function(k){ return cell(k, o[k]); }).concat(more.map(function(k){ return cell('', o.extra ? o.extra[k] : null); }));
+    }));
   }
 
   function loadScript(src){
@@ -627,7 +678,11 @@
     }
     keepHeaderHeight();
     show('', '<p class="dp-loading">Loading the stock list…</p>');
-    fetchFirst(demo ? [CONFIG.sampleFile] : CONFIG.files).then(function(hit){
+    (demo ? Promise.resolve(null) : fetchSupabase()).then(function(dbTable){
+      if(dbTable) return { table: dbTable };
+      return fetchFirst(demo ? [CONFIG.sampleFile] : CONFIG.files);
+    }).then(function(hit){
+      if(hit && hit.table) return hit.table;
       if(!hit){
         show('', '<p>Our stock list is being updated. Message us on WhatsApp and we will send you the stones we have now.</p>' +
           '<a class="dp-btn dp-wa" href="https://wa.me/' + CONFIG.whatsapp + '?text=' + encodeURIComponent('Hi ' + CONFIG.brand + ', please send me your current diamond stock list.') + '" target="_blank" rel="noopener">Ask for the stock list on WhatsApp</a>');
