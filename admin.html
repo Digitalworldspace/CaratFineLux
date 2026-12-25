@@ -34,12 +34,12 @@
     <h1 class="ad-title">Stock admin</h1>
     <p class="ad-lede">Sign in to add, change or remove diamonds. Every change shows on the diamonds page straight away.</p>
     <form class="ad-signform" id="adSigninForm" novalidate>
-      <label class="ad-field"><span>Email</span><input type="email" name="email" autocomplete="username" required></label>
+      <label class="ad-field"><span>Login ID</span><input type="text" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
       <label class="ad-field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label>
       <button class="ad-btn ad-primary" type="submit">Sign in</button>
       <p class="ad-msg" id="adSigninMsg" role="alert"></p>
     </form>
-    <p class="ad-help">No admin login yet? Create it in Supabase under Authentication, then Users, then Add user. Then sign in here.</p>
+    <p class="ad-help">Logins are kept in Supabase: Table Editor, table admin_logins. Add a row there to add a login, or type a new password over the old one to change it.</p>
   </section>
 
   <section class="ad-blocked" id="adBlocked" hidden>

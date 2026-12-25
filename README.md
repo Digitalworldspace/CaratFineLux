@@ -27,7 +27,10 @@ The portal first reads the `diamonds` table in the Supabase project **Gems** (or
 
 `https://digitalworldspace.github.io/CaratFineLux/admin.html` is where the stock is managed. It is not linked from the site, and search engines are asked not to list it. Every change is saved straight to the Supabase table, so the portal shows it the next time it loads.
 
-- **Sign in** with an admin login (email and password). Create the login in Supabase under Authentication > Users > Add user, with "Auto Confirm User" ticked. Then make it an admin with the SQL at the end of `supabase/2-admin-setup.sql`.
+- **Sign in** with a login id and password from the table `admin_logins` (Supabase > Table Editor). Supabase Authentication is not used.
+  - Add a login: insert a row with a `login_id` and a `password` of 8 characters or more.
+  - Change a password: type the new one over the old one and save. Passwords are stored scrambled (bcrypt) as soon as they are saved, so they can be changed there but not read back. A changed password signs that login out everywhere.
+  - Remove a login: delete its row.
 - **Add stone** or open a stone to change it. A stone needs its own stock number.
 - **Portal switch** on each row shows or hides that stone on the portal. A hidden stone stays in the list.
 - **Select** several stones to show, hide or delete them together.
@@ -36,7 +39,7 @@ The portal first reads the `diamonds` table in the Supabase project **Gems** (or
 - **Import Excel** reads an .xlsx or .csv stock list the same way the portal does. A stone whose stock number is already in the list is updated, the others are added, and rows without a stock number are left out. You can choose to hide the stones that are not in the file.
 - **Download CSV** saves the whole stock, hidden stones too.
 
-Who may change what is set in Supabase, not in the page: only logins listed in `public.admins` can add, change or delete stones and upload or delete files. The page holds only the public anon key. The setup SQL is in `supabase/1-diamonds-table.sql` and `supabase/2-admin-setup.sql`. The admin page uses supabase-js 2.121.0 (MIT licence), kept in `js/vendor/`.
+Who may change what is set in Supabase, not in the page. The page holds only the public anon key, and it changes the stock only through the `admin_*` functions in `supabase/2-admin-setup.sql`, which check the session first. A session lasts 30 days. After 10 wrong passwords for one login id, sign-in for it waits 15 minutes. Uploads go into a folder named by a ticket that is valid for 15 minutes, and a file can be removed from the bucket only after Supabase confirms that no stone uses it. Sessions, sign-in attempts and tickets are kept in the schema `cfl_private`, which the API does not expose. The setup SQL is in `supabase/1-diamonds-table.sql` and `supabase/2-admin-setup.sql`. The admin page uses supabase-js 2.121.0 (MIT licence), kept in `js/vendor/`.
 
 **Stock file instead of Supabase**
 
