@@ -258,7 +258,7 @@
   function rowHtml(o){
     var name = o.stock_no || 'No stock no';
     return '<tr data-id="' + o.id + '"' + (o.is_active ? '' : ' class="is-hidden"') + '>' +
-      '<td class="c-sel"><input type="checkbox" data-pick="' + o.id + '"' + (picked[o.id] ? ' checked' : '') + ' aria-label="Select ' + esc(name) + '"></td>' +
+      '<td class="c-sel"><label class="ad-pickbox"><input type="checkbox" data-pick="' + o.id + '"' + (picked[o.id] ? ' checked' : '') + ' aria-label="Select ' + esc(name) + '"></label></td>' +
       '<td class="c-ph">' + thumb(o) + '</td>' +
       '<td class="c-stock"><button type="button" class="ad-open" data-edit="' + o.id + '">' + esc(name) + '</button>' +
         '<span class="ad-sum">' + esc(summary(o)) + '</span></td>' +
