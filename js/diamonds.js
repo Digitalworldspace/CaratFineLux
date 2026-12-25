@@ -1,0 +1,614 @@
+/* CaratFineLux diamond portal.
+   Reads the stock list from data/diamonds.xlsx (or data/diamonds.csv), shows it as a table (like Excel) or as a
+   grid of photos, with filters, sorting, a detail view and a WhatsApp enquiry for the stones a buyer selects.
+   Open diamonds.html?demo=1 to preview the layout with the sample stones in data/sample-diamonds.csv. */
+(function(){
+  'use strict';
+
+  var CONFIG = {
+    brand: 'CaratFineLux',
+    whatsapp: '916352925472',
+    currency: 'USD',          // currency of the price columns in the stock file
+    showPrices: true,         // false hides every price column and the price filter
+    files: ['data/diamonds.xlsx', 'data/diamonds.csv'],
+    sampleFile: 'data/sample-diamonds.csv',
+    photoFolder: 'images/diamonds/', // photos named by stock number, e.g. images/diamonds/A1234.jpg
+    pageSize: 60,
+    xlsxLib: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'
+  };
+
+  // ---------- columns: the stock file's own header names are matched to these fields (first match wins) ----------
+  var FIELDS = [
+    ['pricect', 'Price/ct', /(\$|usd|price|rate).*(\/|per)\s*(ct|cts|carat)|^(ppc|\$\/ct|per ?ct|per ?carat|price ?per ?carat)$/],
+    ['discount', 'Discount', /disc|^back$|^back ?%$/],
+    ['rap', 'Rap price', /^rap|rapaport/],
+    ['price', 'Price', /total|amount|^amt|^price$|^net ?price|^final ?price|^value$|^price ?\(?(usd|\$)\)?$/],
+    ['certurl', 'Certificate link', /(cert|report).*(link|url)|^cert(ificate)? ?pdf$/],
+    ['certno', 'Certificate no', /(cert|report).*(no|num|#)|^report$|^certificate$|^cert$|^lab ?no$/],
+    ['lab', 'Lab', /^lab$|laboratory|grading ?lab|^cert ?lab$|^lab ?name$/],
+    ['image', 'Photo', /image|photo|^img|picture|^pic/],
+    ['video', 'Video', /video|360|^v ?360/],
+    ['stock', 'Stock no', /stock|stone ?(id|no)|^id$|packet|^pkt|^lot|^ref|sku|item ?(no|code|id)/],
+    ['shape', 'Shape', /shape|^shp$/],
+    ['carat', 'Carat', /carat|^cts?\.?$|weight|^wt\.?$|^size$|^crt$/],
+    ['color', 'Color', /colou?r|^col\.?$/],
+    ['clarity', 'Clarity', /clarity|purity|^cla/],
+    ['cut', 'Cut', /^cut/],
+    ['polish', 'Polish', /polish|^pol\.?$/],
+    ['symmetry', 'Symmetry', /^sym/],
+    ['fluor', 'Fluorescence', /fluor|flour|^fluo|^flr$|^fl\.?$/],
+    ['measurements', 'Measurements', /measure|^mm$|dimension|^meas|^l ?[x*] ?w/],
+    ['depth', 'Depth %', /depth|^dep\.?/],
+    ['table', 'Table %', /^table|^tbl/],
+    ['ratio', 'Ratio', /ratio|^l\/w/],
+    ['type', 'Type', /^type$|growth|^origin$|diamond ?type/],
+    ['location', 'Location', /location|^loc\.?$|^city$|^country$/],
+    ['status', 'Status', /status|avail/],
+    ['comments', 'Comments', /comment|remark|note|key ?to ?sym/]
+  ];
+  var LABEL = {}; FIELDS.forEach(function(f){ LABEL[f[0]] = f[1]; });
+  var NUMERIC = { carat: 1, price: 1, pricect: 1, rap: 1, discount: 1, depth: 1, table: 1, ratio: 1 };
+  var MONEY = { price: 1, pricect: 1, rap: 1 };
+  var TABLE_ORDER = ['stock', 'shape', 'carat', 'color', 'clarity', 'cut', 'polish', 'symmetry', 'fluor', 'lab', 'certno',
+    'measurements', 'depth', 'table', 'ratio', 'rap', 'discount', 'pricect', 'price', 'type', 'location', 'status', 'comments'];
+
+  var SHAPE_CODES = {
+    ROUND: 'Round', RD: 'Round', RB: 'Round', BR: 'Round', RBC: 'Round', BRILLIANT: 'Round',
+    OVAL: 'Oval', OV: 'Oval', OL: 'Oval', PEAR: 'Pear', PS: 'Pear', PE: 'Pear', PR: 'Princess',
+    EMERALD: 'Emerald', EM: 'Emerald', EC: 'Emerald', CUSHION: 'Cushion', CU: 'Cushion', CUS: 'Cushion', CB: 'Cushion',
+    CMB: 'Cushion', 'CUSHION MODIFIED': 'Cushion', 'CUSHION BRILLIANT': 'Cushion', PRINCESS: 'Princess', PRN: 'Princess',
+    RADIANT: 'Radiant', RA: 'Radiant', RAD: 'Radiant', 'SQ RADIANT': 'Radiant', 'SQUARE RADIANT': 'Radiant',
+    MARQUISE: 'Marquise', MQ: 'Marquise', MAR: 'Marquise', HEART: 'Heart', HS: 'Heart', HT: 'Heart', HRT: 'Heart',
+    ASSCHER: 'Asscher', AS: 'Asscher', ASH: 'Asscher', 'SQ EMERALD': 'Asscher', 'SQUARE EMERALD': 'Asscher'
+  };
+  var GRADE_CODES = { EXCELLENT: 'EX', EXC: 'EX', 'VERY GOOD': 'VG', GOOD: 'G', GD: 'G', IDEAL: 'ID', FAIR: 'F', POOR: 'P', '3EX': 'EX' };
+  var FLUOR_CODES = { NONE: 'None', NON: 'None', N: 'None', NIL: 'None', FAINT: 'Faint', FNT: 'Faint', FA: 'Faint',
+    'VERY SLIGHT': 'Very slight', VSL: 'Very slight', SLIGHT: 'Slight', SL: 'Slight', MEDIUM: 'Medium', MED: 'Medium',
+    M: 'Medium', STRONG: 'Strong', STG: 'Strong', ST: 'Strong', S: 'Strong', 'VERY STRONG': 'Very strong', VST: 'Very strong', VSTG: 'Very strong' };
+  var RANK = {
+    color: 'D E F G H I J K L M N O P Q R S T U V W X Y Z'.split(' '),
+    clarity: 'FL IF VVS1 VVS2 VS1 VS2 SI1 SI2 SI3 I1 I2 I3'.split(' '),
+    cut: 'ID EX VG G F P'.split(' '), polish: 'ID EX VG G F P'.split(' '), symmetry: 'ID EX VG G F P'.split(' '),
+    fluor: ['None', 'Faint', 'Very slight', 'Slight', 'Medium', 'Strong', 'Very strong']
+  };
+  var CHIP_FIELDS = [['color', 'Color'], ['clarity', 'Clarity'], ['cut', 'Cut'], ['lab', 'Lab'], ['polish', 'Polish'],
+    ['symmetry', 'Symmetry'], ['fluor', 'Fluorescence'], ['type', 'Type']];
+  var MORE_FIELDS = { polish: 1, symmetry: 1, fluor: 1, type: 1 };
+
+  // ---------- small helpers ----------
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function num(v){
+    if(typeof v === 'number') return isFinite(v) ? v : null;
+    var s = String(v == null ? '' : v).replace(/[^0-9.\-]/g, '');
+    if(!s || s === '-' || s === '.') return null;
+    var n = parseFloat(s); return isFinite(n) ? n : null;
+  }
+  function isUrl(s){ return /^https?:\/\//i.test(String(s || '').trim()); }
+  function store(k, v){ try{ if(v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){ return null; } }
+  var money = null;
+  function fmtMoney(n){
+    if(n == null) return '';
+    try{ money = money || new Intl.NumberFormat('en-US', { style: 'currency', currency: CONFIG.currency, maximumFractionDigits: 0 }); return money.format(n); }
+    catch(e){ return CONFIG.currency + ' ' + Math.round(n).toLocaleString('en-US'); }
+  }
+  // photo links from Google Drive and Dropbox are turned into direct picture links
+  function directPhoto(u){
+    u = String(u || '').trim(); if(!isUrl(u)) return '';
+    var m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{10,})/);
+    if(m) return 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w1200';
+    if(/dropbox\.com/.test(u)) return u.replace(/([?&])dl=0/, '$1raw=1');
+    return u;
+  }
+
+  // ---------- reading the stock file ----------
+  function parseCSV(text){
+    text = text.replace(/^\uFEFF/, '');
+    var first = text.slice(0, text.indexOf('\n') > 0 ? text.indexOf('\n') : text.length);
+    var delim = [',', ';', '\t'].sort(function(a, b){ return first.split(b).length - first.split(a).length; })[0];
+    var rows = [], row = [], cell = '', q = false;
+    for(var i = 0; i < text.length; i++){
+      var ch = text[i];
+      if(q){
+        if(ch === '"'){ if(text[i + 1] === '"'){ cell += '"'; i++; } else q = false; }
+        else cell += ch;
+      } else if(ch === '"') q = true;
+      else if(ch === delim){ row.push(cell); cell = ''; }
+      else if(ch === '\n' || ch === '\r'){
+        if(ch === '\r' && text[i + 1] === '\n') i++;
+        row.push(cell); rows.push(row); row = []; cell = '';
+      } else cell += ch;
+    }
+    if(cell !== '' || row.length){ row.push(cell); rows.push(row); }
+    return rows.map(function(r){ return r.map(function(c){ return { t: c.trim(), l: '' }; }); });
+  }
+
+  function loadScript(src){
+    return new Promise(function(ok, fail){
+      var s = document.createElement('script'); s.src = src; s.async = true;
+      s.onload = ok; s.onerror = function(){ fail(new Error('The Excel reader did not load. Check the internet connection, or save the file as CSV.')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function parseXLSX(buf){
+    var wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
+    var best = null;
+    wb.SheetNames.forEach(function(name){
+      if(best) return;
+      var ws = wb.Sheets[name]; if(!ws || !ws['!ref']) return;
+      var rg = window.XLSX.utils.decode_range(ws['!ref']), out = [];
+      for(var r = rg.s.r; r <= rg.e.r; r++){
+        var row = [];
+        for(var c = rg.s.c; c <= rg.e.c; c++){
+          var cell = ws[window.XLSX.utils.encode_cell({ r: r, c: c })];
+          if(!cell){ row.push({ t: '', l: '' }); continue; }
+          var t = cell.w != null ? String(cell.w) : (cell.v != null ? String(cell.v) : '');
+          row.push({ t: t.trim(), l: cell.l && cell.l.Target ? String(cell.l.Target) : '', v: typeof cell.v === 'number' ? cell.v : null });
+        }
+        out.push(row);
+      }
+      if(findHeader(out) >= 0) best = out;
+    });
+    if(!best) throw new Error('No sheet in the file has a header row with Shape, Carat, Color or Clarity.');
+    return best;
+  }
+
+  function fieldOf(header){
+    var h = String(header || '').toLowerCase().replace(/[_\s]+/g, ' ').replace(/\.$/, '').trim();
+    if(!h) return null;
+    for(var i = 0; i < FIELDS.length; i++){ if(FIELDS[i][2].test(h)) return FIELDS[i][0]; }
+    return null;
+  }
+  function findHeader(rows){
+    for(var r = 0; r < Math.min(rows.length, 15); r++){
+      var hit = 0;
+      rows[r].forEach(function(c){ var f = fieldOf(c.t); if(f === 'shape' || f === 'carat' || f === 'color' || f === 'clarity' || f === 'stock') hit++; });
+      if(hit >= 3) return r;
+    }
+    return -1;
+  }
+
+  function normShape(s){
+    var u = String(s || '').toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
+    if(!u) return '';
+    if(SHAPE_CODES[u]) return SHAPE_CODES[u];
+    for(var k in SHAPE_CODES){ if(k.length > 3 && u.indexOf(k) >= 0) return SHAPE_CODES[k]; }
+    return u.charAt(0) + u.slice(1).toLowerCase();
+  }
+  function normGrade(s){ var u = String(s || '').toUpperCase().trim(); return GRADE_CODES[u] || u; }
+  function normFluor(s){ var u = String(s || '').toUpperCase().replace(/\s+/g, ' ').trim(); return FLUOR_CODES[u] || (u ? u.charAt(0) + u.slice(1).toLowerCase() : ''); }
+
+  var cols = [], extra = [], rows = [], hasPhotoColumn = false, demoMode = false, hasVideo = false, hasCert = false;
+
+  function build(table){
+    var h = findHeader(table);
+    if(h < 0) throw new Error('The file needs one header row with column names such as Stock, Shape, Carat, Color and Clarity.');
+    var head = table[h].map(function(c){ return c.t; }), map = [], used = {};
+    var guess = head.map(fieldOf);
+    // a bare "Cert" or "Certificate" column next to a "Report No" or "Cert No" column holds the lab name
+    var bare = function(n){ return /^cert(ificate)?\.?$/i.test(String(n || '').trim()); };
+    var numberCol = head.some(function(n, i){ return guess[i] === 'certno' && !bare(n); });
+    head.forEach(function(name, i){
+      var f = guess[i];
+      if(f === 'certno' && bare(name) && numberCol) f = 'lab';
+      if(f && !used[f]){ used[f] = 1; map[i] = { f: f, name: name }; }
+      else if(name){ map[i] = { f: null, name: name }; }
+    });
+    hasPhotoColumn = !!used.image;
+    var out = [];
+    for(var r = h + 1; r < table.length; r++){
+      var line = table[r]; if(!line || !line.some(function(c){ return c && c.t; })) continue;
+      var f = {}, x = {}, links = {};
+      line.forEach(function(c, i){
+        var m = map[i]; if(!m || !c) return;
+        var val = c.t, link = c.l;
+        if(m.f){
+          if(m.f === 'image' || m.f === 'video' || m.f === 'certurl'){ f[m.f] = link || (isUrl(val) ? val : ''); }
+          else if(NUMERIC[m.f]){ f[m.f] = c.v != null && !/%/.test(val) ? c.v : num(val); if(link) links[m.f] = link; }
+          else { f[m.f] = val; if(link) links[m.f] = link; }
+        } else if(val || link){ x[m.name] = val || link; }
+      });
+      if(f.certno && isUrl(f.certno)){ if(!f.certurl) f.certurl = f.certno; f.certno = ''; }
+      if(!f.certurl && links.certno) f.certurl = links.certno;
+      if(!f.image && links.stock && /\.(jpe?g|png|webp)(\?|$)/i.test(links.stock)) f.image = links.stock;
+      f.shape = normShape(f.shape);
+      ['color', 'clarity'].forEach(function(k){ if(f[k]) f[k] = String(f[k]).toUpperCase().replace(/\s+/g, ' ').trim(); });
+      ['cut', 'polish', 'symmetry'].forEach(function(k){ if(f[k]) f[k] = normGrade(f[k]); });
+      if(f.fluor) f.fluor = normFluor(f.fluor);
+      if(f.lab) f.lab = String(f.lab).toUpperCase().trim();
+      if(!f.stock) f.stock = 'Row ' + (r - h);
+      out.push({ id: out.length, f: f, x: x });
+    }
+    // a column called "Cert" or "Certificate" often holds the lab name (IGI, GIA...), not a number
+    if(!used.lab && used.certno){
+      var filled = out.filter(function(o){ return o.f.certno; }), labLike = filled.filter(function(o){ return /^[A-Z]{2,5}$/i.test(o.f.certno); });
+      if(filled.length && labLike.length / filled.length >= 0.7){ out.forEach(function(o){ if(o.f.certno){ o.f.lab = String(o.f.certno).toUpperCase(); o.f.certno = ''; } }); }
+    }
+    rows = out;
+    hasVideo = rows.some(function(o){ return o.f.video; });
+    hasCert = rows.some(function(o){ return o.f.certurl; });
+    var present = {};
+    rows.forEach(function(o){ for(var k in o.f){ if(o.f[k] !== '' && o.f[k] != null) present[k] = 1; } });
+    if(!CONFIG.showPrices){ delete present.price; delete present.pricect; delete present.rap; delete present.discount; }
+    cols = TABLE_ORDER.filter(function(k){ return present[k]; });
+    var seen = {};
+    extra = [];
+    rows.forEach(function(o){ for(var k in o.x){ if(!seen[k]){ seen[k] = 1; extra.push(k); } } });
+  }
+
+  // ---------- filters and their state (kept in the page address, so a filtered list can be shared) ----------
+  var S = { shapes: {}, chips: {}, cmin: null, cmax: null, pmin: null, pmax: null, q: '', sort: 'carat', dir: 1, view: 'table' };
+  var page = 1, selected = {};
+
+  function readHash(){
+    var h = location.hash.replace(/^#/, ''); if(!h) return;
+    h.split('&').forEach(function(p){
+      var kv = p.split('='), k = decodeURIComponent(kv[0] || ''), v = decodeURIComponent(kv[1] || '');
+      if(k === 'view' && (v === 'grid' || v === 'table')) S.view = v;
+      else if(k === 'shape') v.split(',').forEach(function(s){ if(s) S.shapes[s] = 1; });
+      else if(k === 'carat'){ var c = v.split('-'); S.cmin = num(c[0]); S.cmax = num(c[1]); }
+      else if(k === 'price'){ var pr = v.split('-'); S.pmin = num(pr[0]); S.pmax = num(pr[1]); }
+      else if(k === 'q') S.q = v;
+      else if(k === 'sort'){ var so = v.split('.'); S.sort = so[0] || 'carat'; S.dir = so[1] === 'desc' ? -1 : 1; }
+      else if(LABEL[k]){ S.chips[k] = {}; v.split(',').forEach(function(s){ if(s) S.chips[k][s] = 1; }); }
+    });
+  }
+  function writeHash(){
+    var p = [];
+    if(S.view !== 'table') p.push('view=' + S.view);
+    var sh = Object.keys(S.shapes); if(sh.length) p.push('shape=' + encodeURIComponent(sh.join(',')));
+    if(S.cmin != null || S.cmax != null) p.push('carat=' + (S.cmin != null ? S.cmin : '') + '-' + (S.cmax != null ? S.cmax : ''));
+    if(S.pmin != null || S.pmax != null) p.push('price=' + (S.pmin != null ? S.pmin : '') + '-' + (S.pmax != null ? S.pmax : ''));
+    for(var k in S.chips){ var v = Object.keys(S.chips[k]); if(v.length) p.push(k + '=' + encodeURIComponent(v.join(','))); }
+    if(S.q) p.push('q=' + encodeURIComponent(S.q));
+    if(S.sort !== 'carat' || S.dir !== 1) p.push('sort=' + S.sort + (S.dir < 0 ? '.desc' : ''));
+    var url = location.pathname + location.search + (p.length ? '#' + p.join('&') : '');
+    try{ history.replaceState(null, '', url); }catch(e){}
+  }
+
+  function rankOf(k, v){ var r = RANK[k] ? RANK[k].indexOf(v) : -1; return r < 0 ? 999 : r; }
+  function values(k){
+    var set = {};
+    rows.forEach(function(o){ var v = o.f[k]; if(v !== '' && v != null) set[v] = (set[v] || 0) + 1; });
+    return Object.keys(set).sort(function(a, b){ return (rankOf(k, a) - rankOf(k, b)) || (a < b ? -1 : a > b ? 1 : 0); });
+  }
+
+  function matches(o){
+    var f = o.f, k;
+    if(Object.keys(S.shapes).length && !S.shapes[f.shape]) return false;
+    if(S.cmin != null && !(f.carat >= S.cmin)) return false;
+    if(S.cmax != null && !(f.carat <= S.cmax)) return false;
+    if(S.pmin != null && !(f.price >= S.pmin)) return false;
+    if(S.pmax != null && !(f.price <= S.pmax)) return false;
+    for(k in S.chips){ var want = S.chips[k]; if(Object.keys(want).length && !want[f[k]]) return false; }
+    if(S.q){
+      var q = S.q.toLowerCase(), hay = [];
+      for(k in f){ if(f[k] != null && k !== 'image' && k !== 'video' && k !== 'certurl') hay.push(String(f[k])); }
+      for(k in o.x) hay.push(String(o.x[k]));
+      if(hay.join(' ').toLowerCase().indexOf(q) < 0) return false;
+    }
+    return true;
+  }
+  function cmp(a, b){
+    var k = S.sort, va = a.f[k], vb = b.f[k];
+    var ea = va === '' || va == null, eb = vb === '' || vb == null;
+    if(ea || eb) return ea === eb ? a.id - b.id : (ea ? 1 : -1); // empty values always last
+    var r;
+    if(NUMERIC[k]) r = va - vb;
+    else if(RANK[k]) r = rankOf(k, va) - rankOf(k, vb) || String(va).localeCompare(String(vb));
+    else r = String(va).localeCompare(String(vb), 'en', { numeric: true });
+    return r * S.dir || a.id - b.id;
+  }
+
+  // ---------- pictures ----------
+  function photoUrl(o){
+    if(o.f.image) return directPhoto(o.f.image);
+    if(!hasPhotoColumn && !demoMode && o.f.stock && !/^Row \d+$/.test(o.f.stock)) return CONFIG.photoFolder + encodeURIComponent(o.f.stock) + '.jpg';
+    return '';
+  }
+  function pictureHtml(o, cls){
+    var u = photoUrl(o), sh = window.CFL_SHAPE_SVG ? window.CFL_SHAPE_SVG(o.f.shape) : '';
+    var alt = [o.f.carat != null ? o.f.carat + ' carat' : '', o.f.shape, 'diamond', o.f.stock].filter(Boolean).join(' ');
+    return '<span class="' + cls + (u ? ' has-photo' : '') + '">' + sh +
+      (u ? '<img src="' + esc(u) + '" alt="' + esc(alt) + '" loading="lazy" decoding="async" onerror="this.parentNode.classList.remove(\'has-photo\');this.remove()">' : '') + '</span>';
+  }
+
+  // ---------- rendering ----------
+  function cellText(k, v){
+    if(v === '' || v == null) return '';
+    if(MONEY[k]) return fmtMoney(v);
+    if(k === 'carat') return Number(v).toFixed(2);
+    if(k === 'discount') return Number(v).toFixed(2) + '%';
+    if(k === 'depth' || k === 'table') return Number(v).toFixed(1);
+    if(k === 'ratio') return Number(v).toFixed(2);
+    return String(v);
+  }
+  function titleOf(o){ return [o.f.carat != null ? Number(o.f.carat).toFixed(2) + ' ct' : '', o.f.shape].filter(Boolean).join(' ') || o.f.stock; }
+
+  function renderShapes(){
+    var have = values('shape');
+    if(!have.length){ $('dpShapes').hidden = true; return; }
+    var known = (window.CFL_SHAPES || []).filter(function(s){ return have.indexOf(s) >= 0; });
+    var other = have.filter(function(s){ return known.indexOf(s) < 0; });
+    $('dpShapes').innerHTML = known.concat(other).map(function(s){
+      return '<button type="button" class="dp-shape" data-shape="' + esc(s) + '" aria-pressed="' + (S.shapes[s] ? 'true' : 'false') + '">' +
+        (known.indexOf(s) >= 0 ? window.CFL_SHAPE_SVG(s) : '') + '<span>' + esc(s) + '</span></button>';
+    }).join('');
+  }
+
+  function renderChips(){
+    var html = '', more = '';
+    CHIP_FIELDS.forEach(function(cf){
+      var k = cf[0], vals = values(k);
+      if(vals.length < 2 && !(S.chips[k] && Object.keys(S.chips[k]).length)) return;
+      var group = '<div class="dp-f" role="group" aria-label="' + cf[1] + '"><span class="dp-fl">' + cf[1] + '</span><div class="dp-chips">' +
+        vals.map(function(v){ var on = S.chips[k] && S.chips[k][v];
+          return '<button type="button" class="dp-chip" data-k="' + k + '" data-v="' + esc(v) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(v) + '</button>'; }).join('') +
+        '</div></div>';
+      if(MORE_FIELDS[k]) more += group; else html += group;
+    });
+    $('dpChips').innerHTML = html;
+    $('dpMoreFilters').innerHTML = more;
+    $('dpMoreWrap').hidden = !more;
+    $('fPrice').hidden = !(cols.indexOf('price') >= 0);
+  }
+
+  function sortOptions(){
+    var opts = [['carat', 'Carat'], ['price', 'Price'], ['color', 'Color'], ['clarity', 'Clarity'], ['cut', 'Cut'], ['shape', 'Shape'], ['stock', 'Stock no']]
+      .filter(function(o){ return cols.indexOf(o[0]) >= 0; });
+    var cur = S.sort + (S.dir < 0 ? '.desc' : '');
+    $('dpSort').innerHTML = opts.map(function(o){
+      var asc = o[0] + '', desc = o[0] + '.desc';
+      var up = NUMERIC[o[0]] ? ' (low to high)' : (RANK[o[0]] ? ' (best first)' : ' (A to Z)');
+      var dn = NUMERIC[o[0]] ? ' (high to low)' : (RANK[o[0]] ? ' (best last)' : ' (Z to A)');
+      return '<option value="' + asc + '"' + (cur === asc ? ' selected' : '') + '>' + o[1] + up + '</option>' +
+        '<option value="' + desc + '"' + (cur === desc ? ' selected' : '') + '>' + o[1] + dn + '</option>';
+    }).join('');
+  }
+
+  var list = [];
+  function render(){
+    list = rows.filter(matches).sort(cmp);
+    var shown = Math.min(list.length, page * CONFIG.pageSize);
+    $('dpCount').textContent = list.length === rows.length ? rows.length + (rows.length === 1 ? ' diamond' : ' diamonds')
+      : list.length + ' of ' + rows.length + ' diamonds';
+    $('dpEmpty').hidden = list.length > 0;
+    if(!list.length){
+      $('dpEmpty').innerHTML = '<p>No diamonds match these filters.</p><button type="button" class="dp-btn" data-act="reset">Clear filters</button>';
+    }
+    document.querySelectorAll('.dp-view button').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-view') === S.view ? 'true' : 'false'); });
+    $('dpTableWrap').hidden = S.view !== 'table' || !list.length;
+    $('dpGrid').hidden = S.view !== 'grid' || !list.length;
+    var slice = list.slice(0, shown);
+    if(S.view === 'table') renderTable(slice); else renderGrid(slice);
+    $('dpMore').hidden = shown >= list.length;
+    $('dpMore').textContent = 'Show ' + Math.min(CONFIG.pageSize, list.length - shown) + ' more';
+    renderSel();
+    writeHash();
+  }
+
+  function renderTable(slice){
+    var sortMark = function(k){ return S.sort === k ? (S.dir > 0 ? ' ▲' : ' ▼') : ''; };
+    var head = '<thead><tr><th class="c-sel" scope="col"><span class="sr">Select</span></th><th class="c-pic" scope="col"><span class="sr">Photo</span></th>' +
+      cols.map(function(k){
+        var cls = (NUMERIC[k] ? 'num ' : '') + (k === 'stock' ? 'c-stock' : '');
+        return '<th scope="col" class="' + cls + '" aria-sort="' + (S.sort === k ? (S.dir > 0 ? 'ascending' : 'descending') : 'none') + '">' +
+          '<button type="button" class="dp-sortbtn" data-sort="' + k + '">' + esc(LABEL[k]) + sortMark(k) + '</button></th>';
+      }).join('') +
+      extra.map(function(n){ return '<th scope="col">' + esc(n) + '</th>'; }).join('') +
+      (hasVideo ? '<th scope="col" class="c-media">Video</th>' : '') + (hasCert ? '<th scope="col" class="c-media">Certificate</th>' : '') + '</tr></thead>';
+    var body = '<tbody>' + slice.map(function(o){
+      var on = !!selected[o.id];
+      return '<tr data-id="' + o.id + '"' + (on ? ' class="is-sel"' : '') + '>' +
+        '<td class="c-sel"><input type="checkbox" class="dp-check" data-id="' + o.id + '" aria-label="Select ' + esc(o.f.stock) + '"' + (on ? ' checked' : '') + '></td>' +
+        '<td class="c-pic">' + pictureHtml(o, 'dp-thumb') + '</td>' +
+        cols.map(function(k){
+          var v = cellText(k, o.f[k]);
+          if(k === 'stock') return '<td class="c-stock"><button type="button" class="dp-open" data-id="' + o.id + '">' + esc(v) + '</button></td>';
+          return '<td' + (NUMERIC[k] ? ' class="num"' : '') + '>' + esc(v) + '</td>';
+        }).join('') +
+        extra.map(function(n){ var v = o.x[n] || ''; return '<td>' + (isUrl(v) ? '<a href="' + esc(v) + '" target="_blank" rel="noopener">Open</a>' : esc(v)) + '</td>'; }).join('') +
+        (hasVideo ? '<td class="c-media">' + (o.f.video ? '<a href="' + esc(o.f.video) + '" target="_blank" rel="noopener">Watch</a>' : '') + '</td>' : '') +
+        (hasCert ? '<td class="c-media">' + (o.f.certurl ? '<a href="' + esc(o.f.certurl) + '" target="_blank" rel="noopener">View</a>' : '') + '</td>' : '') + '</tr>';
+    }).join('') + '</tbody>';
+    $('dpTable').innerHTML = '<caption class="sr">Diamonds in stock</caption>' + head + body;
+  }
+
+  function spec(label, v){ return v === '' || v == null ? '' : '<div><dt>' + label + '</dt><dd>' + esc(v) + '</dd></div>'; }
+  function renderGrid(slice){
+    $('dpGrid').innerHTML = slice.map(function(o){
+      var f = o.f, on = !!selected[o.id];
+      var price = cols.indexOf('price') >= 0 ? (f.price != null && f.price !== '' ? fmtMoney(f.price) : 'Price on request') : '';
+      return '<article class="dp-tile' + (on ? ' is-sel' : '') + '" data-id="' + o.id + '">' +
+        '<button type="button" class="dp-tile-pic dp-open" data-id="' + o.id + '" aria-label="Open ' + esc(titleOf(o)) + ', stock ' + esc(f.stock) + '">' + pictureHtml(o, 'dp-photo') +
+        (f.video ? '<span class="dp-badge">Video</span>' : '') + '</button>' +
+        '<div class="dp-tile-body"><p class="dp-stock">' + esc(f.stock) + '</p><h2 class="dp-name">' + esc(titleOf(o)) + '</h2>' +
+        '<dl class="dp-specs">' + spec('Color', f.color) + spec('Clarity', f.clarity) + spec('Cut', f.cut) + spec('Lab', f.lab) + '</dl>' +
+        (price ? '<p class="dp-price">' + esc(price) + '</p>' : '') +
+        '<label class="dp-pick"><input type="checkbox" class="dp-check" data-id="' + o.id + '"' + (on ? ' checked' : '') + '> Select</label></div></article>';
+    }).join('');
+  }
+
+  // ---------- selection and WhatsApp enquiry ----------
+  function line(o){
+    var f = o.f;
+    return [f.stock, titleOf(o), f.color, f.clarity, f.cut, f.lab, f.certno ? 'cert ' + f.certno : ''].filter(Boolean).join(', ');
+  }
+  function waLink(items){
+    var text = 'Hi ' + CONFIG.brand + ', I would like to know more about ' + (items.length > 1 ? 'these diamonds' : 'this diamond') + ':\n' +
+      items.map(function(o, i){ return (items.length > 1 ? (i + 1) + '. ' : '') + line(o); }).join('\n');
+    return 'https://wa.me/' + CONFIG.whatsapp + '?text=' + encodeURIComponent(text);
+  }
+  function renderSel(){
+    var ids = Object.keys(selected), bar = $('dpSel');
+    bar.hidden = !ids.length;
+    if(!ids.length) return;
+    var items = ids.map(function(id){ return rows[id]; }).filter(Boolean);
+    $('dpSelCount').textContent = items.length + (items.length === 1 ? ' stone selected' : ' stones selected');
+    $('dpSelWa').href = waLink(items);
+  }
+  function toggle(id, on){
+    if(on) selected[id] = 1; else delete selected[id];
+    document.querySelectorAll('[data-id="' + id + '"].dp-tile, tr[data-id="' + id + '"]').forEach(function(el){ el.classList.toggle('is-sel', !!on); });
+    document.querySelectorAll('.dp-check[data-id="' + id + '"]').forEach(function(c){ c.checked = !!on; });
+    renderSel();
+  }
+
+  // ---------- detail view ----------
+  function openDetail(id){
+    var o = rows[id]; if(!o) return;
+    var f = o.f, dlg = $('dpDialog'), media = '';
+    var photo = photoUrl(o);
+    if(f.video){
+      var vid = /\.(mp4|webm|mov)(\?|$)/i.test(f.video)
+        ? '<video src="' + esc(f.video) + '" controls playsinline muted loop></video>'
+        : '<iframe src="' + esc(f.video) + '" title="Video of ' + esc(titleOf(o)) + '" loading="lazy" allowfullscreen></iframe>';
+      media = '<div class="dp-media-tabs" role="group" aria-label="Picture or video">' + '<button type="button" data-media="photo" aria-pressed="true">Photo</button><button type="button" data-media="video" aria-pressed="false">Video</button></div>' +
+        '<div class="dp-media" data-show="photo"><div class="dp-media-photo">' + pictureHtml(o, 'dp-big') + '</div><div class="dp-media-video">' + vid + '</div></div>';
+    } else {
+      media = '<div class="dp-media" data-show="photo"><div class="dp-media-photo">' + pictureHtml(o, 'dp-big') + '</div></div>';
+    }
+    var specs = cols.filter(function(k){ return k !== 'stock'; }).map(function(k){ return spec(LABEL[k], cellText(k, f[k])); }).join('') +
+      extra.map(function(n){ var v = o.x[n]; return v && !isUrl(v) ? spec(n, v) : ''; }).join('');
+    var links = [];
+    if(f.certurl) links.push('<a href="' + esc(f.certurl) + '" target="_blank" rel="noopener">View certificate</a>');
+    if(f.video) links.push('<a href="' + esc(f.video) + '" target="_blank" rel="noopener">Open video in a new tab</a>');
+    if(photo && isUrl(f.image)) links.push('<a href="' + esc(f.image) + '" target="_blank" rel="noopener">Open photo in a new tab</a>');
+    dlg.innerHTML = '<div class="dp-dlg"><button type="button" class="dp-close" data-act="close" aria-label="Close">×</button>' +
+      '<div class="dp-dlg-media">' + media + '</div>' +
+      '<div class="dp-dlg-info"><p class="dp-stock">Stock ' + esc(f.stock) + '</p><h2 class="dp-dlg-title">' + esc(titleOf(o)) + '</h2>' +
+      (cols.indexOf('price') >= 0 ? '<p class="dp-dlg-price">' + esc(f.price != null && f.price !== '' ? fmtMoney(f.price) : 'Price on request') + '</p>' : '') +
+      '<dl class="dp-dlg-specs">' + specs + '</dl>' +
+      (links.length ? '<p class="dp-dlg-links">' + links.join('') + '</p>' : '') +
+      '<div class="dp-dlg-actions"><a class="dp-btn dp-wa" href="' + esc(waLink([o])) + '" target="_blank" rel="noopener">Ask about this stone on WhatsApp</a>' +
+      '<button type="button" class="dp-btn dp-ghost" data-act="pick" data-id="' + o.id + '">' + (selected[o.id] ? 'Remove from selection' : 'Add to selection') + '</button></div>' +
+      '</div></div>';
+    if(dlg.showModal){ if(!dlg.open) dlg.showModal(); } else { dlg.setAttribute('open', ''); }
+    var c = dlg.querySelector('.dp-close'); if(c) c.focus();
+  }
+  function closeDetail(){
+    var dlg = $('dpDialog');
+    var v = dlg.querySelector('video'); if(v) v.pause();
+    var fr = dlg.querySelector('iframe'); if(fr) fr.src = 'about:blank';
+    if(dlg.close && dlg.open) dlg.close(); else dlg.removeAttribute('open');
+  }
+
+  // ---------- download the filtered list ----------
+  function download(){
+    var heads = cols.map(function(k){ return LABEL[k]; }).concat(extra, ['Photo', 'Video', 'Certificate link']);
+    var q = function(s){ s = String(s == null ? '' : s); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    var lines = [heads.map(q).join(',')].concat(list.map(function(o){
+      return cols.map(function(k){ return q(o.f[k] != null ? o.f[k] : ''); }).concat(extra.map(function(n){ return q(o.x[n] || ''); }),
+        [q(o.f.image || ''), q(o.f.video || ''), q(o.f.certurl || '')]).join(',');
+    }));
+    var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = CONFIG.brand + '-diamonds.csv';
+    document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  // ---------- events ----------
+  var qTimer = null;
+  function wire(){
+    $('dpShapes').addEventListener('click', function(e){
+      var b = e.target.closest('.dp-shape'); if(!b) return;
+      var s = b.getAttribute('data-shape');
+      if(S.shapes[s]) delete S.shapes[s]; else S.shapes[s] = 1;
+      b.setAttribute('aria-pressed', S.shapes[s] ? 'true' : 'false'); page = 1; render();
+    });
+    document.querySelector('.dp-filters').addEventListener('click', function(e){
+      var b = e.target.closest('.dp-chip'); if(!b) return;
+      var k = b.getAttribute('data-k'), v = b.getAttribute('data-v');
+      S.chips[k] = S.chips[k] || {};
+      if(S.chips[k][v]) delete S.chips[k][v]; else S.chips[k][v] = 1;
+      b.setAttribute('aria-pressed', S.chips[k][v] ? 'true' : 'false'); page = 1; render();
+    });
+    [['cMin', 'cmin'], ['cMax', 'cmax'], ['pMin', 'pmin'], ['pMax', 'pmax']].forEach(function(p){
+      var el = $(p[0]); if(!el) return;
+      if(S[p[1]] != null) el.value = S[p[1]];
+      el.addEventListener('input', function(){ S[p[1]] = num(el.value); page = 1; clearTimeout(qTimer); qTimer = setTimeout(render, 250); });
+    });
+    var q = $('dpQ'); q.value = S.q;
+    q.addEventListener('input', function(){ S.q = q.value.trim(); page = 1; clearTimeout(qTimer); qTimer = setTimeout(render, 200); });
+    $('dpSort').addEventListener('change', function(){ var v = this.value.split('.'); S.sort = v[0]; S.dir = v[1] === 'desc' ? -1 : 1; page = 1; render(); });
+    document.querySelector('.dp-view').addEventListener('click', function(e){
+      var b = e.target.closest('button[data-view]'); if(!b) return;
+      S.view = b.getAttribute('data-view'); store('cfl-view', S.view); render();
+    });
+    $('dpMore').addEventListener('click', function(){ page++; render(); });
+    $('dpCsv').addEventListener('click', download);
+    document.addEventListener('click', function(e){
+      var t = e.target;
+      if(t.closest('[data-act="reset"]')){ reset(); return; }
+      var sb = t.closest('.dp-sortbtn');
+      if(sb){ var k = sb.getAttribute('data-sort'); if(S.sort === k) S.dir = -S.dir; else { S.sort = k; S.dir = 1; } sortOptions(); render(); return; }
+      var op = t.closest('.dp-open'); if(op){ openDetail(+op.getAttribute('data-id')); return; }
+      if(t.closest('[data-act="close"]')){ closeDetail(); return; }
+      var pk = t.closest('[data-act="pick"]');
+      if(pk){ var id = +pk.getAttribute('data-id'); toggle(id, !selected[id]); pk.textContent = selected[id] ? 'Remove from selection' : 'Add to selection'; return; }
+      var mt = t.closest('[data-media]');
+      if(mt){ var box = mt.closest('.dp-dlg').querySelector('.dp-media'); box.setAttribute('data-show', mt.getAttribute('data-media'));
+        mt.parentNode.querySelectorAll('button').forEach(function(b){ b.setAttribute('aria-pressed', b === mt ? 'true' : 'false'); }); return; }
+      if(t.closest('[data-act="clearsel"]')){ Object.keys(selected).forEach(function(id){ toggle(id, false); }); return; }
+      var row = t.closest('.dp-table tbody tr');
+      if(row && !t.closest('a, input, button, label')) openDetail(+row.getAttribute('data-id'));
+    });
+    document.addEventListener('change', function(e){
+      var c = e.target.closest('.dp-check'); if(!c) return;
+      toggle(+c.getAttribute('data-id'), c.checked);
+    });
+    var dlg = $('dpDialog');
+    dlg.addEventListener('click', function(e){ if(e.target === dlg) closeDetail(); });
+    dlg.addEventListener('cancel', function(e){ e.preventDefault(); closeDetail(); });
+  }
+  function reset(){
+    S.shapes = {}; S.chips = {}; S.cmin = S.cmax = S.pmin = S.pmax = null; S.q = '';
+    ['cMin', 'cMax', 'pMin', 'pMax', 'dpQ'].forEach(function(id){ if($(id)) $(id).value = ''; });
+    page = 1; renderShapes(); renderChips(); render();
+  }
+
+  // ---------- start ----------
+  function show(msg, html){ var n = $('dpStatus'); n.hidden = false; n.innerHTML = html || ('<p>' + esc(msg) + '</p>'); }
+  function fetchFirst(paths){
+    var i = 0;
+    return new Promise(function(ok, fail){
+      (function next(){
+        if(i >= paths.length) return ok(null);
+        var p = paths[i++];
+        fetch(p, { cache: 'no-cache' }).then(function(r){ if(!r.ok) return next(); ok({ path: p, res: r }); }).catch(next);
+      })();
+    });
+  }
+  function start(){
+    var demo = demoMode = /[?&]demo=1\b/.test(location.search);
+    readHash();
+    var saved = store('cfl-view'); if(!/view=/.test(location.hash) && (saved === 'grid' || saved === 'table')) S.view = saved;
+    show('', '<p class="dp-loading">Loading the stock list…</p>');
+    fetchFirst(demo ? [CONFIG.sampleFile] : CONFIG.files).then(function(hit){
+      if(!hit){
+        show('', '<p>Our stock list is being updated. Message us on WhatsApp and we will send you the stones we have now.</p>' +
+          '<a class="dp-btn dp-wa" href="https://wa.me/' + CONFIG.whatsapp + '?text=' + encodeURIComponent('Hi ' + CONFIG.brand + ', please send me your current diamond stock list.') + '" target="_blank" rel="noopener">Ask for the stock list on WhatsApp</a>');
+        return null;
+      }
+      if(/\.xlsx?$/i.test(hit.path)){
+        return Promise.all([hit.res.arrayBuffer(), window.XLSX ? null : loadScript(CONFIG.xlsxLib)]).then(function(r){ return parseXLSX(new Uint8Array(r[0])); });
+      }
+      return hit.res.text().then(parseCSV);
+    }).then(function(table){
+      if(!table) return;
+      build(table);
+      if(!rows.length){ show('The stock file has a header row but no diamonds under it yet.'); return; }
+      $('dpStatus').hidden = true;
+      if(demo){ var n = $('dpNote'); n.hidden = false; n.textContent = 'Sample stones for preview only. Your own stock list will replace them.'; }
+      if(cols.indexOf(S.sort) < 0) S.sort = cols.indexOf('carat') >= 0 ? 'carat' : 'stock';
+      document.querySelector('.dp-portal').classList.add('is-ready');
+      // on phones the chip filters start folded, so the stones are close to the top
+      var box = $('dpChipBox'), anyChip = Object.keys(S.chips).some(function(k){ return Object.keys(S.chips[k]).length; });
+      if(box && window.matchMedia && window.matchMedia('(max-width:760px)').matches && !anyChip) box.removeAttribute('open');
+      renderShapes(); renderChips(); sortOptions(); wire(); render();
+    }).catch(function(err){
+      show('', '<p>The stock file could not be read: ' + esc(err && err.message ? err.message : err) + '</p><p>Save it as .xlsx or .csv with one header row (Stock, Shape, Carat, Color, Clarity and so on).</p>');
+    });
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
