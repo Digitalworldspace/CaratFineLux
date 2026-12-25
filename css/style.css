@@ -488,3 +488,17 @@
   .shape-link:hover, .shape-link:focus-visible{color:var(--charcoal);}
   .shape-link:hover svg, .shape-link:focus-visible svg{color:var(--gold-deep);}
   @media(max-width:760px){ .shape-link{padding:14px 2px 12px; gap:8px; font-size:0.76rem;} .shape-link svg{width:38px; height:38px;} }
+
+  /* Phones: the header in one row, and links big enough to tap */
+  @media(max-width:760px){
+    nav{flex-wrap:nowrap; gap:8px; padding:6px 10px 6px 16px;}
+    .logo{font-size:1.18rem; white-space:nowrap; min-height:44px;}
+    .navlinks{order:0; width:auto; justify-content:flex-end; gap:0; font-size:0.9rem; overflow:visible;}
+    .navlinks a{display:inline-flex; align-items:center; min-height:44px; padding:0 8px; border-bottom:0; position:relative;}
+    .navlinks a.active::after{content:''; position:absolute; left:8px; right:8px; bottom:10px; height:1px; background:var(--gold);}
+    .nav-right{display:none;}
+    .contact-card a{display:inline-block; padding:10px 0;}
+    .foot-links a{display:inline-block; padding:8px 2px;}
+    .promo-track span{font-size:12px;}
+  }
+  @media(max-width:350px){ .logo{font-size:1.02rem;} .navlinks a{padding:0 6px; font-size:0.84rem;} }

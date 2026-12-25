@@ -221,4 +221,29 @@
   /* selection bar */
   .dp-selbar{left:12px; right:12px; transform:none; justify-content:space-between; padding:8px 8px 8px 14px;}
 }
+@media (max-width:760px){
+  /* a shorter head, so the stones start higher */
+  .dp-portal{padding-top:16px;}
+  .dp-title{font-size:1.9rem;}
+  .dp-lede{font-size:0.9rem; line-height:1.5;}
+  .dp-fl{font-size:0.85rem;}
+  /* the shape strip scrolls sideways; the fade on the right shows there is more */
+  .dp-shapes{scrollbar-width:none; -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image:linear-gradient(90deg, #000 calc(100% - 32px), transparent);}
+  .dp-shapes::-webkit-scrollbar{display:none;}
+  /* one line above the list: count, view, sort and filter */
+  .dp-bar{grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:8px; padding:8px 16px;}
+  .dp-count{font-size:1.02rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .dp-tools{display:contents;}
+  .dp-view{order:2;}
+  .dp-bar .dp-fbtn{order:3; min-height:40px; padding:8px 12px;}
+  .dp-view button{min-height:40px; min-width:42px; padding:8px 10px; font-size:0; gap:0;}
+  .dp-view button svg{width:18px; height:18px;}
+  /* sort sits at the top of the sheet */
+  .dp-fpanel .dp-sort{display:flex; flex-direction:column; align-items:stretch; text-align:left; gap:8px; margin:4px 0 18px;}
+  .dp-fpanel .dp-sort span{display:block; font-size:0.85rem; color:var(--dp-soft);}
+  .dp-fpanel .dp-sort select{width:100%; min-height:44px; font-size:16px;}
+  .dp-check{width:22px; height:22px;}
+  .dp-specs dt{font-size:0.78rem;}
+  .dp-dlg-links a{display:inline-block; padding:10px 0 4px;}
+}
 @media (prefers-reduced-motion: reduce){ .dp-portal *{transition:none !important; animation:none !important;} }

@@ -81,6 +81,7 @@
 .ad-table th.c-num{text-align:right;}
 .ad-table .c-sel{width:40px; padding-right:0;}
 .ad-table .c-sel input{width:18px; height:18px; accent-color:var(--gold-deep); cursor:pointer;}
+.ad-pickbox{display:inline-flex; align-items:center; justify-content:center; min-width:40px; min-height:40px; margin:-11px; cursor:pointer;}
 .ad-table .c-ph{width:56px; padding-right:4px;}
 .ad-table .c-cert{color:var(--ad-soft);}
 .ad-table .c-date{color:var(--ad-soft); font-size:0.85rem;}
@@ -184,6 +185,8 @@
   .ad-table tbody tr:hover td{background:none;}
   .ad-table td{display:none; padding:0; border:0;}
   .ad-table td.c-sel{display:block; grid-area:sel;}
+  .ad-table .c-sel input{width:22px; height:22px;}
+  .ad-pickbox{margin:-9px -9px -9px -12px;}
   .ad-table td.c-ph{display:block; grid-area:ph; width:auto;}
   .ad-table td.c-stock{display:flex; flex-direction:column; gap:3px; grid-area:main; white-space:normal; min-width:0;}
   .ad-table td.c-price{display:block; grid-area:price; text-align:left; color:var(--ad-soft);}

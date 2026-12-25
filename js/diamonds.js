@@ -283,6 +283,12 @@
     var res = stonesFrom(table);
     hasPhotoColumn = !!res.used.image;
     rows = res.stones;
+    // a fancy coloured stone has no D-Z grade: show its fancy colour (Green, Pink...) as its colour
+    rows.forEach(function(o){
+      if(o.f.color) return;
+      var fc = o.x['Fancy Color'] || o.x['Fancy Colour'] || o.x['Fancy color'] || o.x['Fancy colour'];
+      if(fc){ fc = String(fc).trim(); o.f.color = fc.charAt(0).toUpperCase() + fc.slice(1).toLowerCase(); }
+    });
     hasVideo = rows.some(function(o){ return o.f.video; });
     hasCert = rows.some(function(o){ return o.f.certurl; });
     var present = {};
@@ -390,7 +396,9 @@
     var other = have.filter(function(s){ return known.indexOf(s) < 0; });
     $('dpShapes').innerHTML = known.concat(other).map(function(s){
       return '<button type="button" class="dp-shape" data-shape="' + esc(s) + '" aria-pressed="' + (S.shapes[s] ? 'true' : 'false') + '">' +
-        (known.indexOf(s) >= 0 ? window.CFL_SHAPE_SVG(s) : '') + '<span>' + esc(s) + '</span></button>';
+        (window.CFL_SHAPE_HAS && window.CFL_SHAPE_HAS(s) ? window.CFL_SHAPE_SVG(s)
+          : '<svg class="dshape" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="32" r="22" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/></svg>') +
+        '<span>' + esc(s) + '</span></button>';
     }).join('');
   }
 
@@ -440,7 +448,7 @@
     var slice = list.slice(0, shown);
     if(S.view === 'table') renderTable(slice); else renderGrid(slice);
     var n = activeCount();
-    $('dpFBtn').textContent = n ? 'Filters (' + n + ')' : 'Filters';
+    $('dpFBtn').textContent = (isPhone() ? 'Sort & filter' : 'Filters') + (n ? ' (' + n + ')' : '');
     $('dpShowN').textContent = list.length ? 'Show ' + list.length + (list.length === 1 ? ' diamond' : ' diamonds') : 'No diamonds match';
     $('dpMore').hidden = shown >= list.length;
     $('dpMore').textContent = 'Show ' + Math.min(CONFIG.pageSize, list.length - shown) + ' more';
@@ -620,7 +628,8 @@
       toggle(+c.getAttribute('data-id'), c.checked);
     });
     document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeFilters(); });
-    window.addEventListener('resize', function(){ if(!isPhone()) closeFilters(); });
+    window.addEventListener('resize', function(){ if(!isPhone()) closeFilters(); placeSort(); });
+    placeSort();
     var dlg = $('dpDialog');
     dlg.addEventListener('click', function(e){ if(e.target === dlg) closeDetail(); });
     dlg.addEventListener('cancel', function(e){ e.preventDefault(); closeDetail(); });
@@ -633,6 +642,15 @@
 
   // ---------- phone: filters open as a sheet from the bottom, the result bar stays under the site header ----------
   function isPhone(){ return !!(window.matchMedia && window.matchMedia('(max-width:760px)').matches); }
+  // on a phone the sort menu moves into the filter sheet, so the bar above the list fits on one line
+  function placeSort(){
+    var sort = $('dpSort') && $('dpSort').closest('label'), panel = $('dpFPanel'), tools = document.querySelector('.dp-tools');
+    if(!sort || !panel || !tools) return;
+    if(isPhone()){
+      if(sort.parentNode !== panel){ var head = panel.querySelector('.dp-fpanel-head'); panel.insertBefore(sort, head ? head.nextSibling : panel.firstChild); }
+    } else if(sort.parentNode !== tools){ tools.insertBefore(sort, tools.firstChild); }
+    var fb = $('dpFBtn'); if(fb){ var m = /\((\d+)\)/.exec(fb.textContent); fb.textContent = (isPhone() ? 'Sort & filter' : 'Filters') + (m ? ' (' + m[1] + ')' : ''); }
+  }
   function keepHeaderHeight(){
     var set = function(){ var h = document.querySelector('header'); document.documentElement.style.setProperty('--dp-hdr', (h ? h.offsetHeight : 0) + 'px'); };
     set(); window.addEventListener('resize', set);

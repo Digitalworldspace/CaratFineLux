@@ -72,14 +72,33 @@
     Emerald: function(){ return step(cut(17, 25, 6), [0.78, 0.56]); },
     Asscher: function(){ return step(cut(24, 24, 9), [0.74, 0.5]); },
     Princess: function(){ return square([[-24, -24], [24, -24], [24, 24], [-24, 24]]); },
-    Radiant: function(){ return square(cut(18, 25, 5)); }
+    Radiant: function(){ return square(cut(18, 25, 5)); },
+    Hexagonal: function(){
+      var pts = []; for(var k = 0; k < 6; k++){ var a = Math.PI / 3 * k + Math.PI / 6; pts.push([27 * Math.cos(a), 27 * Math.sin(a)]); }
+      return square(pts);
+    },
+    Triangular: function(){ return square([[0, -25], [25, 18], [-25, 18]]); },
+    Baguette: function(){ return step([[-12, -26], [12, -26], [12, 26], [-12, 26]], [0.62]); },
+    'Tapered baguette': function(){ return step([[-14, -26], [14, -26], [8, 26], [-8, 26]], [0.62]); },
+    Capsule: function(){
+      return brilliant(curve(function(a){ var s = Math.sin(a), c = Math.cos(a); return [15 * Math.sign(s) * Math.pow(Math.abs(s), 0.45), -27 * c]; }));
+    },
+    Portuguese: function(){ return brilliant(curve(function(a){ return [26 * Math.sin(a), -26 * Math.cos(a)]; })); }
   };
+  var ALIAS = { hexagon: 'Hexagonal', hexagonal: 'Hexagonal', trillion: 'Triangular', triangle: 'Triangular', triangular: 'Triangular',
+    baguette: 'Baguette', 'tapered baguette': 'Tapered baguette', capsule: 'Capsule', portuguese: 'Portuguese' };
+  function shapeKey(name){
+    if(SHAPES[name]) return name;
+    var k = ALIAS[String(name || '').toLowerCase().trim()];
+    return k && SHAPES[k] ? k : null;
+  }
   var ORDER = ['Round', 'Oval', 'Pear', 'Emerald', 'Cushion', 'Princess', 'Radiant', 'Marquise', 'Heart', 'Asscher'];
   var cache = {};
 
   window.CFL_SHAPES = ORDER;
+  window.CFL_SHAPE_HAS = function(name){ return !!shapeKey(name); };
   window.CFL_SHAPE_SVG = function(name, cls){
-    var key = SHAPES[name] ? name : 'Round';
+    var key = shapeKey(name) || 'Round';
     if(!cache[key]){ cache[key] = SHAPES[key]().join(''); }
     return '<svg class="' + (cls || 'dshape') + '" viewBox="0 0 64 64" aria-hidden="true" focusable="false">' +
       '<path d="' + cache[key] + '" fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>';
