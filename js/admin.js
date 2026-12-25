@@ -1,7 +1,9 @@
 /* CaratFineLux stock admin (admin.html).
    An admin signs in, then adds, changes, hides or deletes diamonds, uploads their photos and videos, or imports a stock
    list from Excel or CSV. Every change is saved straight to the Supabase table "diamonds", which diamonds.html reads,
-   so the portal shows it the next time the page loads. Who may change what is set in Supabase: supabase/2-admin-setup.sql. */
+   so the portal shows it the next time the page loads. Logins are rows in the table admin_logins (Supabase Table Editor).
+   The page holds only the public key: every change goes through the admin_* functions in supabase/2-admin-setup.sql,
+   which check the session first. */
 (function(){
   'use strict';
 
@@ -11,10 +13,25 @@
     $('adBoot').textContent = 'The admin page did not load completely. Check the internet connection and refresh the page.';
     return;
   }
-  var CONFIG = STOCK.CONFIG, SB = CONFIG.supabase, TABLE = SB.table || 'diamonds', BUCKET = SB.bucket || 'diamonds';
+  var CONFIG = STOCK.CONFIG, SB = CONFIG.supabase, BUCKET = SB.bucket || 'diamonds';
   var db = window.supabase.createClient(SB.url, SB.key, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'cfl-admin-auth' }
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
   });
+  var SESSION_KEY = 'cfl-admin-session';
+  var session = null; // { token, login_id }
+  function keepSession(s){
+    session = s || null;
+    try{ if(s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); }catch(e){}
+  }
+  function storedSession(){ try{ return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); }catch(e){ return null; } }
+  // every admin_* function takes the session token first
+  function rpc(fn, args, opts){
+    var a = { p_token: session ? session.token : null };
+    for(var k in args || {}) a[k] = args[k];
+    return db.rpc(fn, a, opts);
+  }
+  function listOf(data){ return (data || []).map(function(v){ return v && typeof v === 'object' ? v[Object.keys(v)[0]] : v; }).filter(Boolean); }
+  function missingSetup(err){ return !!err && (err.code === 'PGRST202' || /could not find the function/i.test(err.message || '')); }
 
   // ---------- the stone form: [column, label, kind, suggestions] ----------
   var GRADES = ['EX', 'VG', 'G', 'F'];
@@ -123,7 +140,16 @@
     function next(){ if(i >= list.length) return Promise.resolve(); var part = list.slice(i, i += size); return fn(part).then(next); }
     return next();
   }
-  function check(r){ if(r && r.error) throw r.error; return r; }
+  function check(r){
+    if(r && r.error){ if(r.error.code === '28000') signedOut(); throw r.error; }
+    return r;
+  }
+  function signedOut(){
+    keepSession(null);
+    ['adEdit', 'adImport', 'adConfirm'].forEach(function(id){ var d = $(id); if(d.open) d.close(); });
+    signinScreen();
+    $('adSigninMsg').textContent = 'You were signed out. Sign in again.';
+  }
   function why(err){
     var m = String(err && (err.message || err.error_description || err) || '');
     var code = err && (err.code || err.statusCode || err.status);
@@ -131,7 +157,8 @@
       var dup = /\(stock_no\)=\(([^)]*)\)/.exec(err.details || m);
       return 'Stock no ' + (dup ? dup[1] + ' ' : '') + 'is already in the list. Open that stone to change it.';
     }
-    if(code === '42501' || /row-level security|permission denied/i.test(m)) return 'This login is not allowed to change the stock.';
+    if(code === '28000') return 'You were signed out. Sign in again.';
+    if(code === '42501' || /row-level security|permission denied|unauthorized/i.test(m)) return 'Supabase refused the change. Sign out, sign in again and retry.';
     if(/payload too large|maximum allowed size|exceeded/i.test(m)) return 'The file is too big. Photos and videos can be 50 MB at most.';
     if(/mime type|not supported/i.test(m)) return 'This type of file cannot be uploaded. Use a JPG, PNG or WebP photo, or an MP4 video.';
     if(/failed to fetch|network|load failed/i.test(m)) return 'Supabase did not answer. Check the internet connection and try again.';
@@ -139,53 +166,43 @@
   }
 
   // ---------- signing in ----------
+  var SETUP_TEXT = 'The admin setup in Supabase is not finished yet, so nobody can sign in. This page starts working as soon as it is finished.';
   function boot(){
-    db.auth.getSession().then(function(r){
-      var s = r && r.data && r.data.session;
-      if(s && s.user) return enter(s.user);
-      signinScreen();
-    }).catch(function(){ signinScreen(); });
-    db.auth.onAuthStateChange(function(ev){ if(ev === 'SIGNED_OUT') signinScreen(); });
+    var s = storedSession();
+    if(!s || !s.token){ signinScreen(); return; }
+    session = s;
+    db.rpc('admin_whoami', { p_token: s.token }).then(function(r){
+      if(r.error){ keepSession(null); if(missingSetup(r.error)) blocked(SETUP_TEXT); else { signinScreen(); $('adSigninMsg').textContent = why(r.error); } return; }
+      if(!r.data){ keepSession(null); signinScreen(); return; }
+      keepSession({ token: s.token, login_id: r.data });
+      enter();
+    }).catch(function(err){ signinScreen(); $('adSigninMsg').textContent = why(err); });
   }
   function signinScreen(){
     all = []; picked = {};
     $('adWho').hidden = true; $('adSel').hidden = true;
     show('adSignin');
   }
-  function enter(user){
-    $('adEmail').textContent = user.email || '';
+  function enter(){
+    $('adEmail').textContent = session.login_id || '';
     $('adWho').hidden = false;
-    return db.rpc('is_admin').then(function(r){
-      if(r.error){
-        blocked('You are signed in, but the admin setup in Supabase is not finished yet, so the stock cannot be changed from here.');
-        return;
-      }
-      if(r.data !== true){
-        blocked('You are signed in as ' + (user.email || 'this login') + ', but this login is not an admin yet. Ask for it to be added as an admin in Supabase.');
-        return;
-      }
-      show('adStock');
-      return loadAll();
-    }).catch(function(err){ blocked(why(err)); });
+    show('adStock');
+    return loadAll();
   }
   function blocked(text){ $('adBlockedMsg').textContent = text; show('adBlocked'); }
 
   $('adSigninForm').addEventListener('submit', function(e){
     e.preventDefault();
     var f = e.target, msg = $('adSigninMsg'), btn = f.querySelector('button[type=submit]');
-    var email = f.elements.email.value.trim(), password = f.elements.password.value;
-    if(!email || !password){ msg.textContent = 'Enter the email and the password of the admin login.'; return; }
+    var login = f.elements.login.value.trim(), password = f.elements.password.value;
+    if(!login || !password){ msg.textContent = 'Enter the login id and the password.'; return; }
     msg.textContent = ''; btn.disabled = true; btn.textContent = 'Signing in…';
-    db.auth.signInWithPassword({ email: email, password: password }).then(function(r){
-      if(r.error){
-        var m = String(r.error.message || '');
-        msg.textContent = /invalid login|invalid credentials/i.test(m) ? 'The email or the password is wrong.'
-          : /not confirmed/i.test(m) ? 'This login is not confirmed yet. In Supabase, open Authentication, then Users, and confirm it.'
-          : why(r.error);
-        return;
-      }
+    db.rpc('admin_sign_in', { p_login: login, p_password: password }).then(function(r){
+      if(r.error){ msg.textContent = missingSetup(r.error) ? SETUP_TEXT : /too many/i.test(r.error.message || '') ? r.error.message : why(r.error); return; }
+      if(!r.data || !r.data.token){ msg.textContent = 'The login id or the password is wrong.'; return; }
       f.elements.password.value = '';
-      return enter(r.data.user);
+      keepSession({ token: r.data.token, login_id: r.data.login_id });
+      return enter();
     }).catch(function(err){ msg.textContent = why(err); })
       .then(function(){ btn.disabled = false; btn.textContent = 'Sign in'; });
   });
@@ -195,7 +212,7 @@
     status('Loading the stock…');
     var out = [], total = null, size = 1000;
     function page(){
-      return db.from(TABLE).select('*', { count: 'exact' }).order('id', { ascending: true }).range(out.length, out.length + size - 1).then(function(r){
+      return rpc('admin_diamonds', {}, { count: 'exact' }).order('id', { ascending: true }).range(out.length, out.length + size - 1).then(function(r){
         check(r);
         if(r.count != null) total = r.count;
         var got = r.data || [];
@@ -321,8 +338,8 @@
     if(!o || busy) return;
     var to = !o.is_active;
     btn.disabled = true;
-    db.from(TABLE).update({ is_active: to }).eq('id', o.id).select().single().then(function(r){
-      check(r); replace(r.data); render();
+    rpc('admin_set_active', { p_ids: [o.id], p_active: to }).then(function(r){
+      check(r); if(r.data && r.data[0]) replace(r.data[0]); render();
       toast((o.stock_no || 'The stone') + (to ? ' is on the portal now.' : ' is hidden from the portal now.'));
     }).catch(function(err){ btn.disabled = false; toast(why(err)); });
   }
@@ -331,7 +348,7 @@
   document.addEventListener('click', function(e){
     var b = e.target.closest('[data-act]'); if(!b) return;
     var act = b.getAttribute('data-act');
-    if(act === 'signout'){ db.auth.signOut().then(signinScreen, signinScreen); }
+    if(act === 'signout'){ var t = session; keepSession(null); signinScreen(); if(t) db.rpc('admin_sign_out', { p_token: t.token }).then(null, function(){}); }
     else if(act === 'add') openEdit(null);
     else if(act === 'import') openImport();
     else if(act === 'export') exportCsv();
@@ -367,15 +384,10 @@
   function bulkActive(to){
     var ids = pickedIds(); if(!ids.length || busy) return;
     busy = true; status(to ? 'Showing the stones on the portal…' : 'Hiding the stones…');
-    chunks(ids, 200, function(part){ return db.from(TABLE).update({ is_active: to }).in('id', part).then(check); }).then(function(){
+    chunks(ids, 200, function(part){ return rpc('admin_set_active', { p_ids: part, p_active: to }).then(check); }).then(function(){
       picked = {}; toast(ids.length + (ids.length === 1 ? ' stone is ' : ' stones are ') + (to ? 'on the portal now.' : 'hidden now.'));
       return loadAll();
     }).catch(function(err){ status(why(err)); loadAll(); }).then(function(){ busy = false; });
-  }
-  function filesOf(list){
-    var out = [];
-    list.forEach(function(o){ [o.image_url, o.video_url, o.cert_url].forEach(function(v){ if(isFile(v)) out.push(String(v).replace(/^\/+/, '')); }); });
-    return out;
   }
   function removeFiles(paths){
     if(!paths.length) return Promise.resolve();
@@ -389,21 +401,16 @@
       ids.length === 1 ? 'Delete stone' : 'Delete ' + ids.length + ' stones').then(function(yes){
       if(!yes) return;
       busy = true; status('Deleting…');
-      var files = filesOf(list);
-      return chunks(ids, 200, function(part){ return db.from(TABLE).delete().in('id', part).then(check); }).then(function(){
+      var freed = [];
+      return chunks(ids, 200, function(part){ return rpc('admin_delete_diamonds', { p_ids: part }).then(check).then(function(r){ freed = freed.concat(listOf(r.data)); }); }).then(function(){
         all = all.filter(function(o){ return ids.indexOf(o.id) < 0; });
         picked = {};
-        return removeFiles(unusedFiles(files));
+        return removeFiles(freed);
       }).then(function(){
         status(''); render();
         toast(ids.length === 1 ? 'Deleted ' + (list[0].stock_no || 'the stone') + '.' : 'Deleted ' + ids.length + ' stones.');
       }).catch(function(err){ status(why(err)); return loadAll(); }).then(function(){ busy = false; });
     });
-  }
-  // files that no stone in the list uses any more
-  function unusedFiles(paths){
-    var inUse = {}; filesOf(all).forEach(function(p){ inUse[p] = 1; });
-    return paths.filter(function(p, i){ return !inUse[p] && paths.indexOf(p) === i; });
   }
 
   // ---------- the stone form ----------
@@ -518,9 +525,18 @@
       return new Promise(function(ok){ c.toBlob(function(b){ ok(b && b.size < file.size ? b : file); }, 'image/jpeg', 0.86); });
     }).catch(function(){ return file; });
   }
+  // uploads go into a folder named by a short-lived ticket from Supabase; the bucket refuses any other folder
   function upload(blob, stock, ext, type){
-    var path = safeName(stock) + '-' + Date.now().toString(36) + ext;
-    return db.storage.from(BUCKET).upload(path, blob, { contentType: type, cacheControl: '31536000', upsert: false }).then(function(r){ check(r); return path; });
+    return rpc('admin_upload_ticket').then(check).then(function(r){
+      var path = r.data + '/' + safeName(stock) + '-' + Date.now().toString(36) + ext;
+      return db.storage.from(BUCKET).upload(path, blob, { contentType: type, cacheControl: '31536000', upsert: false }).then(function(u){ check(u); return path; });
+    });
+  }
+  // asks Supabase which of these files no stone uses any more, then removes those from the bucket
+  function releaseFiles(paths){
+    paths = paths.filter(isFile);
+    if(!paths.length) return Promise.resolve();
+    return rpc('admin_release_files', { p_paths: paths }).then(check).then(function(r){ return removeFiles(listOf(r.data)); }).catch(function(){});
   }
 
   function readForm(){
@@ -563,17 +579,16 @@
     }).then(function(video){
       row.video_url = video;
       btn.textContent = 'Saving…';
-      var q = editing ? db.from(TABLE).update(row).eq('id', editing.id) : db.from(TABLE).insert(row);
-      return q.select().single();
+      return rpc('admin_save_diamond', { p_id: editing ? editing.id : null, p_row: row });
     }).then(function(r){
       check(r);
-      var saved = r.data;
+      var saved = Array.isArray(r.data) ? r.data[0] : r.data;
       replace(saved);
       var drop = old.filter(function(x){ return isFile(x) && x !== saved.image_url && x !== saved.video_url; });
       dirty = false; $('adEdit').close();
       render();
       toast((editing ? 'Saved ' : 'Added ') + (saved.stock_no || 'the stone') + (saved.is_active ? '. It is on the portal now.' : '. It is hidden from the portal.'));
-      return removeFiles(unusedFiles(drop));
+      return releaseFiles(drop);
     }).catch(function(err){ msg.textContent = why(err); })
       .then(function(){ busy = false; btn.disabled = false; btn.textContent = 'Save stone'; });
   });
@@ -583,12 +598,12 @@
     ask('Delete ' + (o.stock_no || 'this stone') + '?', 'It is removed from Supabase and from the portal, with the photo and video uploaded for it. This cannot be undone. To keep the stone but take it off the portal, untick "Show this stone on the portal" and save.', 'Delete stone').then(function(yes){
       if(!yes) return;
       busy = true;
-      return db.from(TABLE).delete().eq('id', o.id).then(check).then(function(){
+      return rpc('admin_delete_diamonds', { p_ids: [o.id] }).then(check).then(function(r){
         all = all.filter(function(x){ return x.id !== o.id; });
         delete picked[o.id];
         dirty = false; $('adEdit').close(); render();
         toast('Deleted ' + (o.stock_no || 'the stone') + '.');
-        return removeFiles(unusedFiles(filesOf([o])));
+        return removeFiles(listOf(r.data));
       }).catch(function(err){ $('adEditMsg').textContent = why(err); }).then(function(){ busy = false; });
     });
   }
@@ -685,21 +700,20 @@
     var plan = pending; if(!plan || busy) return;
     var on = $('adImpShow').checked, hideRest = $('adImpHide').checked, btn = $('adImportGo'), msg = $('adImportMsg');
     var rows = plan.rows.map(function(r){ var o = {}; for(var k in r) o[k] = r[k]; o.is_active = on; return o; });
-    var keyed = rows.filter(function(r){ return r.stock_no; }), loose = rows.filter(function(r){ return !r.stock_no; });
+    var keyed = rows.filter(function(r){ return r.stock_no; });
+    var cols = plan.known.filter(function(c){ return c !== 'stock_no'; }).concat(plan.extraNames.length ? ['extra'] : []).concat(['is_active']);
     var done = 0, hidden = 0;
     busy = true; btn.disabled = true; msg.textContent = '';
     function step(){ btn.textContent = 'Saving ' + done + ' of ' + rows.length + '…'; }
     step();
-    chunks(keyed, 300, function(part){
-      return db.from(TABLE).upsert(part, { onConflict: 'stock_no' }).then(check).then(function(){ done += part.length; step(); });
-    }).then(function(){
-      return chunks(loose, 300, function(part){ return db.from(TABLE).insert(part).then(check).then(function(){ done += part.length; step(); }); });
+    chunks(rows, 300, function(part){
+      return rpc('admin_import', { p_rows: part, p_columns: cols }).then(check).then(function(){ done += part.length; step(); });
     }).then(function(){
       if(!hideRest) return;
       var inFile = {}; keyed.forEach(function(r){ inFile[r.stock_no.toLowerCase()] = 1; });
       var ids = all.filter(function(o){ return o.is_active && !(o.stock_no && inFile[o.stock_no.toLowerCase()]); }).map(function(o){ return o.id; });
       hidden = ids.length;
-      return chunks(ids, 200, function(part){ return db.from(TABLE).update({ is_active: false }).in('id', part).then(check); });
+      return chunks(ids, 200, function(part){ return rpc('admin_set_active', { p_ids: part, p_active: false }).then(check); });
     }).then(function(){
       $('adImport').close();
       toast('Imported ' + rows.length + (rows.length === 1 ? ' stone: ' : ' stones: ') + plan.add + ' added, ' + plan.update + ' updated.' +
