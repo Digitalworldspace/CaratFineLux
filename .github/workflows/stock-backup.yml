@@ -1,0 +1,33 @@
+name: Stock backup
+
+# Once a day: copy the public stock list from Supabase into data/diamonds-backup.csv.
+# The portal uses that file only when Supabase cannot be reached. The daily read also keeps the
+# free Supabase project active. A failed run means Supabase did not answer (for example, paused).
+on:
+  schedule:
+    - cron: '17 21 * * *' # 02:47 India time
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Copy the stock list from Supabase
+        run: node tools/export-stock.mjs
+      - name: Save the file if the stock changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -A data/
+          if git diff --cached --quiet; then echo "Stock unchanged."; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Stock backup from Supabase"
+          git push
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" > /dev/null || echo "Could not ask for a Pages build; the next push will publish the file."

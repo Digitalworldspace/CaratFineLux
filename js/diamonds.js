@@ -10,7 +10,7 @@
     whatsapp: '916352925472',
     currency: 'USD',          // currency of the price columns in the stock file
     showPrices: true,         // false hides every price column and the price filter
-    files: ['data/diamonds.xlsx', 'data/diamonds.csv'],
+    files: ['data/diamonds.xlsx', 'data/diamonds.csv', 'data/diamonds-backup.csv'], // the backup copy of the Supabase stock is used last
     sampleFile: 'data/sample-diamonds.csv',
     photoFolder: 'images/diamonds/', // photos named by stock number, e.g. images/diamonds/A1234.jpg
     pageSize: 60,

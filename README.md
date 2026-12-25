@@ -22,6 +22,7 @@ The portal first reads the `diamonds` table in the Supabase project **Gems** (or
 - `is_active`: set it to `false` to hide a stone that is sold or on hold without deleting it.
 - Row level security is on. The public (anon) key in `js/diamonds.js` can only read rows where `is_active` is true; it cannot add, change or delete anything. Add or change stock in the Supabase dashboard (Table Editor > diamonds, or Insert > Import data from CSV). Never put the `service_role` or secret key in this repository.
 - Photos: the public storage bucket `diamonds`. A plain file name in `image_url` (for example `A1234.jpg`) points to that bucket; a full web link is used as it is.
+- Daily backup: the **Stock backup** GitHub Action copies the listed stones into `data/diamonds-backup.csv` every night, and the portal uses that file if Supabase does not answer. The daily read also keeps the free Supabase project from being paused for inactivity. A failed run means Supabase did not answer: open the project in the Supabase dashboard and restore it if it is paused.
 
 **Stock file instead of Supabase**
 
