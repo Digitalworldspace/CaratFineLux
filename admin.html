@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stock admin | CaratFineLux</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@500;600&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="ad-page">
+
+<header>
+  <nav class="ad-nav">
+    <a class="logo" href="index.html">CaratFineLux</a>
+    <span class="ad-where">Stock admin</span>
+    <div class="ad-who" id="adWho" hidden>
+      <span class="ad-email" id="adEmail"></span>
+      <button class="ad-btn ad-quiet" type="button" data-act="signout">Sign out</button>
+    </div>
+  </nav>
+</header>
+
+<main class="ad-main">
+  <p class="ad-boot" id="adBoot">Loading…</p>
+
+  <section class="ad-signin" id="adSignin" hidden>
+    <h1 class="ad-title">Stock admin</h1>
+    <p class="ad-lede">Sign in to add, change or remove diamonds. Every change shows on the diamonds page straight away.</p>
+    <form class="ad-signform" id="adSigninForm" novalidate>
+      <label class="ad-field"><span>Email</span><input type="email" name="email" autocomplete="username" required></label>
+      <label class="ad-field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label>
+      <button class="ad-btn ad-primary" type="submit">Sign in</button>
+      <p class="ad-msg" id="adSigninMsg" role="alert"></p>
+    </form>
+    <p class="ad-help">No admin login yet? Create it in Supabase under Authentication, then Users, then Add user. Then sign in here.</p>
+  </section>
+
+  <section class="ad-blocked" id="adBlocked" hidden>
+    <h1 class="ad-title">Stock admin</h1>
+    <p class="ad-lede" id="adBlockedMsg"></p>
+    <button class="ad-btn" type="button" data-act="signout">Sign out</button>
+  </section>
+
+  <section class="ad-stock" id="adStock" hidden>
+    <div class="ad-head">
+      <div class="ad-headtext">
+        <h1 class="ad-title">Stock</h1>
+        <p class="ad-count" id="adCount" aria-live="polite"></p>
+      </div>
+      <div class="ad-actions">
+        <a class="ad-btn ad-quiet" href="diamonds.html" target="_blank" rel="noopener">View the portal</a>
+        <button class="ad-btn" type="button" data-act="export">Download CSV</button>
+        <button class="ad-btn" type="button" data-act="import">Import Excel</button>
+        <button class="ad-btn ad-primary" type="button" data-act="add">Add stone</button>
+      </div>
+    </div>
+
+    <div class="ad-tools">
+      <label class="ad-search"><span class="sr">Search the stock</span>
+        <input type="search" id="adQ" placeholder="Search stock no, certificate no, shape" autocomplete="off" enterkeyhint="search">
+      </label>
+      <div class="ad-seg" role="group" aria-label="Which stones to list">
+        <button type="button" data-view="all" aria-pressed="true">All</button>
+        <button type="button" data-view="shown" aria-pressed="false">On portal</button>
+        <button type="button" data-view="hidden" aria-pressed="false">Hidden</button>
+      </div>
+      <label class="ad-sortpick"><span class="sr">Sort by</span>
+        <select id="adSort">
+          <option value="updated_at:-1">Last changed first</option>
+          <option value="stock_no:1">Stock no</option>
+          <option value="carat:-1">Carat, biggest first</option>
+          <option value="carat:1">Carat, smallest first</option>
+          <option value="total_price:-1">Price, highest first</option>
+          <option value="total_price:1">Price, lowest first</option>
+        </select>
+      </label>
+      <button class="ad-btn ad-quiet" type="button" data-act="reload">Refresh</button>
+    </div>
+
+    <p class="ad-status" id="adStatus" role="status"></p>
+    <div class="ad-tablewrap">
+      <table class="ad-table" id="adTable">
+        <thead>
+          <tr>
+            <th class="c-sel"><input type="checkbox" id="adAll" aria-label="Select every stone in the list"></th>
+            <th class="c-ph"><span class="sr">Photo</span></th>
+            <th class="c-stock">Stock no</th>
+            <th class="c-shape">Shape</th>
+            <th class="c-num">Carat</th>
+            <th>Color</th>
+            <th>Clarity</th>
+            <th>Lab</th>
+            <th>Certificate no</th>
+            <th class="c-num">Price</th>
+            <th>Status</th>
+            <th class="c-on">Portal</th>
+            <th class="c-date">Changed</th>
+          </tr>
+        </thead>
+        <tbody id="adRows"></tbody>
+      </table>
+    </div>
+    <div class="ad-empty" id="adEmpty" hidden></div>
+    <button class="ad-btn ad-quiet ad-more" type="button" id="adMore" data-act="more" hidden></button>
+  </section>
+</main>
+
+<div class="ad-selbar" id="adSel" hidden>
+  <span class="ad-seln" id="adSelN"></span>
+  <button class="ad-btn" type="button" data-act="bulkshow">Show on portal</button>
+  <button class="ad-btn" type="button" data-act="bulkhide">Hide</button>
+  <button class="ad-btn ad-danger" type="button" data-act="bulkdelete">Delete</button>
+  <button class="ad-btn ad-quiet" type="button" data-act="clearsel">Clear</button>
+</div>
+
+<dialog class="ad-dlg" id="adEdit" aria-labelledby="adEditTitle">
+  <form class="ad-dlgform" id="adEditForm" novalidate>
+    <div class="ad-dlghead">
+      <h2 id="adEditTitle">Add stone</h2>
+      <button class="ad-x" type="button" data-act="closeedit" aria-label="Close without saving">×</button>
+    </div>
+    <div class="ad-dlgbody" id="adEditBody"></div>
+    <p class="ad-msg ad-dlgmsg" id="adEditMsg" role="alert"></p>
+    <div class="ad-dlgfoot">
+      <button class="ad-btn ad-danger ad-left" type="button" id="adEditDelete" data-act="deleteone">Delete stone</button>
+      <button class="ad-btn ad-quiet" type="button" data-act="closeedit">Cancel</button>
+      <button class="ad-btn ad-primary" type="submit" id="adEditSave">Save stone</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="ad-dlg" id="adImport" aria-labelledby="adImportTitle">
+  <form class="ad-dlgform" id="adImportForm" novalidate>
+    <div class="ad-dlghead">
+      <h2 id="adImportTitle">Import a stock list</h2>
+      <button class="ad-x" type="button" data-act="closeimport" aria-label="Close">×</button>
+    </div>
+    <div class="ad-dlgbody">
+      <p class="ad-lede">Choose an Excel or CSV file with one header row, such as Stock no, Shape, Carat, Color and Clarity. A stone whose stock number is already in the list is updated; the others are added. Columns with other names are kept as extra details.</p>
+      <label class="ad-filepick">
+        <span>Stock file</span>
+        <input type="file" id="adFile" accept=".xlsx,.xls,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel">
+      </label>
+      <div class="ad-preview" id="adPreview"></div>
+      <label class="ad-check"><input type="checkbox" id="adImpShow" checked> Show the imported stones on the portal</label>
+      <label class="ad-check"><input type="checkbox" id="adImpHide"> Hide the stones that are not in this file</label>
+    </div>
+    <p class="ad-msg ad-dlgmsg" id="adImportMsg" role="alert"></p>
+    <div class="ad-dlgfoot">
+      <button class="ad-btn ad-quiet" type="button" data-act="closeimport">Cancel</button>
+      <button class="ad-btn ad-primary" type="submit" id="adImportGo" disabled>Import</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="ad-dlg ad-dlg-small" id="adConfirm" aria-labelledby="adConfirmTitle">
+  <form class="ad-dlgform" method="dialog">
+    <div class="ad-dlgbody">
+      <h2 id="adConfirmTitle"></h2>
+      <p class="ad-lede" id="adConfirmText"></p>
+    </div>
+    <div class="ad-dlgfoot">
+      <button class="ad-btn ad-quiet" value="no" id="adConfirmNo">Keep</button>
+      <button class="ad-btn ad-danger" value="yes" id="adConfirmYes">Delete</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="ad-toast" id="adToast" role="status" aria-live="polite" hidden></div>
+
+<script src="js/vendor/supabase-2.121.0.js"></script>
+<script src="js/diamond-shapes.js"></script>
+<script src="js/diamonds.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>
