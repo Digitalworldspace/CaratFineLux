@@ -253,7 +253,7 @@
   .cta-band .btn-whatsapp{background:#3D8A5B;}
 
   .contact-grid{
-    display:grid; grid-template-columns:repeat(4,1fr); gap:20px; max-width:1120px; margin:56px auto 0;
+    display:grid; grid-template-columns:repeat(3,1fr); gap:20px; max-width:1120px; margin:56px auto 0;
   }
   @media(max-width:960px){.contact-grid{grid-template-columns:repeat(2,1fr);}}
   @media(max-width:600px){.contact-grid{grid-template-columns:1fr;}}
@@ -413,7 +413,6 @@
     .mobile-bar{display:flex; position:fixed; left:0; right:0; bottom:0; z-index:70; gap:8px; padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px)); background:var(--ivory); border-top:1px solid var(--line);}
     .mobile-bar a{flex:1; text-align:center; padding:13px 8px; border-radius:2px; font-size:0.9rem; font-weight:500;}
     .mb-wa{background:#3D8A5B; color:#fff;}
-    .mb-etsy{background:var(--charcoal); color:var(--ivory);}
     .float-wa{display:none;}
     body{padding-bottom:72px;}
     .hero-cap span{font-size:0.95rem;}
