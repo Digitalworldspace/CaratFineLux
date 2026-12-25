@@ -232,7 +232,8 @@
 
   var cols = [], extra = [], rows = [], hasPhotoColumn = false, demoMode = false, hasVideo = false, hasCert = false;
 
-  function build(table){
+  // turns a parsed sheet into stones: { f: known fields, x: other columns, noStock: true when the row had no stock number }
+  function stonesFrom(table){
     var h = findHeader(table);
     if(h < 0) throw new Error('The file needs one header row with column names such as Stock, Shape, Carat, Color and Clarity.');
     var head = table[h].map(function(c){ return c.t; }), map = [], used = {};
@@ -246,7 +247,6 @@
       if(f && !used[f]){ used[f] = 1; map[i] = { f: f, name: name }; }
       else if(name){ map[i] = { f: null, name: name }; }
     });
-    hasPhotoColumn = !!used.image;
     var out = [];
     for(var r = h + 1; r < table.length; r++){
       var line = table[r]; if(!line || !line.some(function(c){ return c && c.t; })) continue;
@@ -268,15 +268,21 @@
       ['cut', 'polish', 'symmetry'].forEach(function(k){ if(f[k]) f[k] = normGrade(f[k]); });
       if(f.fluor) f.fluor = normFluor(f.fluor);
       if(f.lab) f.lab = String(f.lab).toUpperCase().trim();
-      if(!f.stock) f.stock = 'Row ' + (r - h);
-      out.push({ id: out.length, f: f, x: x });
+      var noStock = !f.stock;
+      if(noStock) f.stock = 'Row ' + (r - h);
+      out.push({ id: out.length, f: f, x: x, noStock: noStock });
     }
     // a column called "Cert" or "Certificate" often holds the lab name (IGI, GIA...), not a number
     if(!used.lab && used.certno){
       var filled = out.filter(function(o){ return o.f.certno; }), labLike = filled.filter(function(o){ return /^[A-Z]{2,5}$/i.test(o.f.certno); });
       if(filled.length && labLike.length / filled.length >= 0.7){ out.forEach(function(o){ if(o.f.certno){ o.f.lab = String(o.f.certno).toUpperCase(); o.f.certno = ''; } }); }
     }
-    rows = out;
+    return { stones: out, used: used };
+  }
+  function build(table){
+    var res = stonesFrom(table);
+    hasPhotoColumn = !!res.used.image;
+    rows = res.stones;
     hasVideo = rows.some(function(o){ return o.f.video; });
     hasCert = rows.some(function(o){ return o.f.certurl; });
     var present = {};
@@ -669,6 +675,7 @@
     });
   }
   function start(){
+    if(!$('dpTable')) return; // another page (the admin page) uses this file only for its stock-file reader
     var demo = demoMode = /[?&]demo=1\b/.test(location.search);
     readHash();
     var saved = store('cfl-view');
@@ -705,5 +712,8 @@
       show('', '<p>The stock file could not be read: ' + esc(err && err.message ? err.message : err) + '</p><p>Save it as .xlsx or .csv with one header row (Stock, Shape, Carat, Color, Clarity and so on).</p>');
     });
   }
+  // shared with the admin page (admin.html), which imports stock files the same way
+  window.CFLStock = { CONFIG: CONFIG, FIELDS: FIELDS, LABEL: LABEL, fieldOf: fieldOf, parseCSV: parseCSV, parseXLSX: parseXLSX,
+    stonesFrom: stonesFrom, loadScript: loadScript, directPhoto: directPhoto };
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

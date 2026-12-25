@@ -1,6 +1,6 @@
 # CaratFineLux
 
-Website pages: `index.html`, `jewelry.html`, `about.html` and the diamond portal `diamonds.html`.
+Website pages: `index.html`, `jewelry.html`, `about.html`, the diamond portal `diamonds.html` and the stock admin `admin.html`.
 
 ## Diamond portal (diamonds.html)
 
@@ -20,8 +20,23 @@ The portal first reads the `diamonds` table in the Supabase project **Gems** (or
 - Columns: `stock_no` (unique), `shape`, `carat`, `color`, `clarity`, `cut`, `polish`, `symmetry`, `fluorescence`, `measurements`, `depth_pct`, `table_pct`, `ratio`, `lab`, `cert_no`, `cert_url`, `rap_price`, `discount_pct`, `price_per_ct`, `total_price`, `image_url`, `video_url`, `type`, `location`, `status`, `comments`.
 - `extra` (JSON) holds any other column from a supplier's list, for example `{"Girdle": "Medium"}`. Each key is shown under its own name.
 - `is_active`: set it to `false` to hide a stone that is sold or on hold without deleting it.
-- Row level security is on. The public (anon) key in `js/diamonds.js` can only read rows where `is_active` is true; it cannot add, change or delete anything. Add or change stock in the Supabase dashboard (Table Editor > diamonds, or Insert > Import data from CSV). Never put the `service_role` or secret key in this repository.
+- Row level security is on. The public (anon) key in `js/diamonds.js` can only read rows where `is_active` is true; it cannot add, change or delete anything. Add or change stock on the admin page (below), or in the Supabase dashboard (Table Editor > diamonds). Never put the `service_role` or secret key in this repository.
 - Photos: the public storage bucket `diamonds`. A plain file name in `image_url` (for example `A1234.jpg`) points to that bucket; a full web link is used as it is.
+
+### Stock admin (admin.html)
+
+`https://digitalworldspace.github.io/CaratFineLux/admin.html` is where the stock is managed. It is not linked from the site, and search engines are asked not to list it. Every change is saved straight to the Supabase table, so the portal shows it the next time it loads.
+
+- **Sign in** with an admin login (email and password). Create the login in Supabase under Authentication > Users > Add user, with "Auto Confirm User" ticked. Then make it an admin with the SQL at the end of `supabase/2-admin-setup.sql`.
+- **Add stone** or open a stone to change it. A stone needs its own stock number.
+- **Portal switch** on each row shows or hides that stone on the portal. A hidden stone stays in the list.
+- **Select** several stones to show, hide or delete them together.
+- **Delete** removes the stone from Supabase and from the portal, with the photo and video uploaded for it. It cannot be undone.
+- **Photos and videos**: upload a JPG, PNG or WebP photo (made smaller to 1800 px before upload) or an MP4 video of up to 50 MB, or paste a link instead. Uploads go to the `diamonds` bucket.
+- **Import Excel** reads an .xlsx or .csv stock list the same way the portal does. A stone whose stock number is already in the list is updated, the others are added, and rows without a stock number are left out. You can choose to hide the stones that are not in the file.
+- **Download CSV** saves the whole stock, hidden stones too.
+
+Who may change what is set in Supabase, not in the page: only logins listed in `public.admins` can add, change or delete stones and upload or delete files. The page holds only the public anon key. The setup SQL is in `supabase/1-diamonds-table.sql` and `supabase/2-admin-setup.sql`. The admin page uses supabase-js 2.121.0 (MIT licence), kept in `js/vendor/`.
 
 **Stock file instead of Supabase**
 
