@@ -4,7 +4,7 @@ Website pages: `index.html`, `jewelry.html`, `about.html`, the diamond portal `d
 
 ## Diamond portal (diamonds.html)
 
-The portal shows the loose diamond stock in two views:
+The portal shows the diamond stock, certified and non-certified, in two views:
 
 - **Table**: one row per stone, like a spreadsheet. Click a column name to sort. The first columns stay in place while you scroll sideways.
 - **Grid**: a photo of each stone with its main details.
