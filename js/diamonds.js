@@ -382,6 +382,9 @@
     $('dpGrid').hidden = S.view !== 'grid' || !list.length;
     var slice = list.slice(0, shown);
     if(S.view === 'table') renderTable(slice); else renderGrid(slice);
+    var n = activeCount();
+    $('dpFBtn').textContent = n ? 'Filters (' + n + ')' : 'Filters';
+    $('dpShowN').textContent = list.length ? 'Show ' + list.length + (list.length === 1 ? ' diamond' : ' diamonds') : 'No diamonds match';
     $('dpMore').hidden = shown >= list.length;
     $('dpMore').textContent = 'Show ' + Math.min(CONFIG.pageSize, list.length - shown) + ' more';
     renderSel();
@@ -540,6 +543,8 @@
     document.addEventListener('click', function(e){
       var t = e.target;
       if(t.closest('[data-act="reset"]')){ reset(); return; }
+      if(t.closest('[data-act="openfilters"]')){ openFilters(); return; }
+      if(t.closest('[data-act="closefilters"]')){ closeFilters(); return; }
       var sb = t.closest('.dp-sortbtn');
       if(sb){ var k = sb.getAttribute('data-sort'); if(S.sort === k) S.dir = -S.dir; else { S.sort = k; S.dir = 1; } sortOptions(); render(); return; }
       var op = t.closest('.dp-open'); if(op){ openDetail(+op.getAttribute('data-id')); return; }
@@ -557,6 +562,8 @@
       var c = e.target.closest('.dp-check'); if(!c) return;
       toggle(+c.getAttribute('data-id'), c.checked);
     });
+    document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeFilters(); });
+    window.addEventListener('resize', function(){ if(!isPhone()) closeFilters(); });
     var dlg = $('dpDialog');
     dlg.addEventListener('click', function(e){ if(e.target === dlg) closeDetail(); });
     dlg.addEventListener('cancel', function(e){ e.preventDefault(); closeDetail(); });
@@ -565,6 +572,37 @@
     S.shapes = {}; S.chips = {}; S.cmin = S.cmax = S.pmin = S.pmax = null; S.q = '';
     ['cMin', 'cMax', 'pMin', 'pMax', 'dpQ'].forEach(function(id){ if($(id)) $(id).value = ''; });
     page = 1; renderShapes(); renderChips(); render();
+  }
+
+  // ---------- phone: filters open as a sheet from the bottom, the result bar stays under the site header ----------
+  function isPhone(){ return !!(window.matchMedia && window.matchMedia('(max-width:760px)').matches); }
+  function keepHeaderHeight(){
+    var set = function(){ var h = document.querySelector('header'); document.documentElement.style.setProperty('--dp-hdr', (h ? h.offsetHeight : 0) + 'px'); };
+    set(); window.addEventListener('resize', set);
+  }
+  function activeCount(){
+    var n = 0, k;
+    for(k in S.chips) n += Object.keys(S.chips[k]).length;
+    if(S.cmin != null || S.cmax != null) n++;
+    if(S.pmin != null || S.pmax != null) n++;
+    if(S.q) n++;
+    return n;
+  }
+  function openFilters(){
+    var portal = document.querySelector('.dp-portal'), shade = document.querySelector('.dp-fshade');
+    portal.classList.add('is-filtering'); if(shade) shade.hidden = false;
+    document.body.style.overflow = 'hidden';
+    $('dpFBtn').setAttribute('aria-expanded', 'true');
+    var first = $('dpFPanel').querySelector('input, button'); if(first) first.focus({ preventScroll: true });
+  }
+  function closeFilters(){
+    var portal = document.querySelector('.dp-portal'), shade = document.querySelector('.dp-fshade');
+    if(!portal.classList.contains('is-filtering')) return;
+    portal.classList.remove('is-filtering'); if(shade) shade.hidden = true;
+    document.body.style.overflow = '';
+    $('dpFBtn').setAttribute('aria-expanded', 'false');
+    $('dpFBtn').focus({ preventScroll: true });
+    var bar = document.querySelector('.dp-bar'); if(bar && isPhone()) bar.scrollIntoView({ block: 'start' });
   }
 
   // ---------- start ----------
@@ -582,7 +620,12 @@
   function start(){
     var demo = demoMode = /[?&]demo=1\b/.test(location.search);
     readHash();
-    var saved = store('cfl-view'); if(!/view=/.test(location.hash) && (saved === 'grid' || saved === 'table')) S.view = saved;
+    var saved = store('cfl-view');
+    if(!/view=/.test(location.hash)){
+      if(saved === 'grid' || saved === 'table') S.view = saved;
+      else if(isPhone()) S.view = 'grid'; // photos first on a phone; the table is one tap away
+    }
+    keepHeaderHeight();
     show('', '<p class="dp-loading">Loading the stock list…</p>');
     fetchFirst(demo ? [CONFIG.sampleFile] : CONFIG.files).then(function(hit){
       if(!hit){
@@ -602,9 +645,6 @@
       if(demo){ var n = $('dpNote'); n.hidden = false; n.textContent = 'Sample stones for preview only. Your own stock list will replace them.'; }
       if(cols.indexOf(S.sort) < 0) S.sort = cols.indexOf('carat') >= 0 ? 'carat' : 'stock';
       document.querySelector('.dp-portal').classList.add('is-ready');
-      // on phones the chip filters start folded, so the stones are close to the top
-      var box = $('dpChipBox'), anyChip = Object.keys(S.chips).some(function(k){ return Object.keys(S.chips[k]).length; });
-      if(box && window.matchMedia && window.matchMedia('(max-width:760px)').matches && !anyChip) box.removeAttribute('open');
       renderShapes(); renderChips(); sortOptions(); wire(); render();
     }).catch(function(err){
       show('', '<p>The stock file could not be read: ' + esc(err && err.message ? err.message : err) + '</p><p>Save it as .xlsx or .csv with one header row (Stock, Shape, Carat, Color, Clarity and so on).</p>');
