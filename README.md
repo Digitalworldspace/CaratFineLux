@@ -1,6 +1,6 @@
 # CaratFineLux
 
-Website pages: `index.html`, `jewelry.html`, `about.html`, the diamond portal `diamonds.html` and the stock admin `admin.html`.
+Website pages: the home page `index.html`, the diamond portal `diamonds.html` and the stock admin `admin.html`. `jewelry.html` and `about.html` only send old links on to `diamonds.html` and the home page.
 
 ## Diamond portal (diamonds.html)
 
