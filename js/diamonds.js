@@ -458,7 +458,7 @@
 
   function renderTable(slice){
     var sortMark = function(k){ return S.sort === k ? (S.dir > 0 ? ' ▲' : ' ▼') : ''; };
-    var head = '<thead><tr><th class="c-sel" scope="col"><span class="sr">Select</span></th><th class="c-pic" scope="col"><span class="sr">Photo</span></th>' +
+    var head = '<thead><tr><th class="c-sel" scope="col"><input type="checkbox" class="dp-check dp-allcheck" aria-label="Select all ' + list.length + ' diamonds in the list"></th><th class="c-pic" scope="col"><span class="sr">Photo</span></th>' +
       cols.map(function(k){
         var cls = (NUMERIC[k] ? 'num ' : '') + (k === 'stock' ? 'c-stock' : '');
         return '<th scope="col" class="' + cls + '" aria-sort="' + (S.sort === k ? (S.dir > 0 ? 'ascending' : 'descending') : 'none') + '">' +
@@ -504,15 +504,48 @@
     return [f.stock, titleOf(o), f.color, f.clarity, f.cut, f.lab, f.certno ? 'cert ' + f.certno : ''].filter(Boolean).join(', ');
   }
   function waLink(items){
-    var text = 'Hi ' + CONFIG.brand + ', I would like to know more about ' + (items.length > 1 ? 'these diamonds' : 'this diamond') + ':\n' +
-      items.map(function(o, i){ return (items.length > 1 ? (i + 1) + '. ' : '') + line(o); }).join('\n');
+    var head = 'Hi ' + CONFIG.brand + ', I would like to know more about ' + (items.length > 1 ? 'these ' + items.length + ' diamonds' : 'this diamond') + ':\n', text;
+    if(items.length <= 20){
+      text = head + items.map(function(o, i){ return (items.length > 1 ? (i + 1) + '. ' : '') + line(o); }).join('\n');
+    } else {
+      // a long selection goes as stock numbers only, so the message stays short enough for WhatsApp
+      var nums = [], len = head.length + 16, rest = 0;
+      for(var i = 0; i < items.length; i++){
+        var s = String(items[i].f.stock);
+        if(len + s.length + 2 > 1500){ rest = items.length - i; break; }
+        nums.push(s); len += s.length + 2;
+      }
+      text = head + 'Stock numbers: ' + nums.join(', ') + (rest ? ', and ' + rest + ' more. I can send you the full list.' : '.');
+    }
     return 'https://wa.me/' + CONFIG.whatsapp + '?text=' + encodeURIComponent(text);
+  }
+  // selected stones in the order the customer sees them, then any that the filters now hide
+  function selectedItems(){
+    var seen = {}, out = [];
+    list.forEach(function(o){ if(selected[o.id]){ out.push(o); seen[o.id] = 1; } });
+    rows.forEach(function(o){ if(selected[o.id] && !seen[o.id]) out.push(o); });
+    return out;
+  }
+  // the "Select all" boxes follow the stones in the current list
+  function syncAll(){
+    var n = list.length, k = 0;
+    for(var i = 0; i < n; i++){ if(selected[list[i].id]) k++; }
+    document.querySelectorAll('.dp-allcheck').forEach(function(c){ c.checked = n > 0 && k === n; c.indeterminate = k > 0 && k < n; });
+    $('dpListHead').hidden = n === 0;
+    $('dpAllText').textContent = n > 0 && k === n ? 'All ' + n + ' selected' : 'Select all ' + n;
+  }
+  function setMany(ids, on){
+    ids.forEach(function(id){ if(on) selected[id] = 1; else delete selected[id]; });
+    document.querySelectorAll('.dp-tile[data-id], tr[data-id]').forEach(function(el){ el.classList.toggle('is-sel', !!selected[el.getAttribute('data-id')]); });
+    document.querySelectorAll('.dp-check[data-id]').forEach(function(c){ c.checked = !!selected[c.getAttribute('data-id')]; });
+    renderSel();
   }
   function renderSel(){
     var ids = Object.keys(selected), bar = $('dpSel');
     bar.hidden = !ids.length;
+    if(list) syncAll();
     if(!ids.length) return;
-    var items = ids.map(function(id){ return rows[id]; }).filter(Boolean);
+    var items = selectedItems();
     $('dpSelCount').textContent = items.length + (items.length === 1 ? ' stone selected' : ' stones selected');
     $('dpSelWa').href = waLink(items);
   }
@@ -563,15 +596,16 @@
   }
 
   // ---------- download the filtered list ----------
-  function download(){
+  function download(items, name){
+    items = items || list;
     var heads = cols.map(function(k){ return LABEL[k]; }).concat(extra, ['Photo', 'Video', 'Certificate link']);
     var q = function(s){ s = String(s == null ? '' : s); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    var lines = [heads.map(q).join(',')].concat(list.map(function(o){
+    var lines = [heads.map(q).join(',')].concat(items.map(function(o){
       return cols.map(function(k){ return q(o.f[k] != null ? o.f[k] : ''); }).concat(extra.map(function(n){ return q(o.x[n] || ''); }),
         [q(o.f.image || ''), q(o.f.video || ''), q(o.f.certurl || '')]).join(',');
     }));
     var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = CONFIG.brand + '-diamonds.csv';
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = CONFIG.brand + (name || '-diamonds') + '.csv';
     document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
 
@@ -604,7 +638,11 @@
       S.view = b.getAttribute('data-view'); store('cfl-view', S.view); render();
     });
     $('dpMore').addEventListener('click', function(){ page++; render(); });
-    $('dpCsv').addEventListener('click', download);
+    $('dpCsv').addEventListener('click', function(){ download(); });
+    document.addEventListener('change', function(e){
+      var c = e.target.closest('.dp-allcheck'); if(!c) return;
+      setMany(list.map(function(o){ return String(o.id); }), c.checked);
+    });
     document.addEventListener('click', function(e){
       var t = e.target;
       if(t.closest('[data-act="reset"]')){ reset(); return; }
@@ -619,12 +657,13 @@
       var mt = t.closest('[data-media]');
       if(mt){ var box = mt.closest('.dp-dlg').querySelector('.dp-media'); box.setAttribute('data-show', mt.getAttribute('data-media'));
         mt.parentNode.querySelectorAll('button').forEach(function(b){ b.setAttribute('aria-pressed', b === mt ? 'true' : 'false'); }); return; }
-      if(t.closest('[data-act="clearsel"]')){ Object.keys(selected).forEach(function(id){ toggle(id, false); }); return; }
+      if(t.closest('[data-act="clearsel"]')){ setMany(Object.keys(selected), false); return; }
+      if(t.closest('[data-act="downloadsel"]')){ download(selectedItems(), '-selected-diamonds'); return; }
       var row = t.closest('.dp-table tbody tr');
       if(row && !t.closest('a, input, button, label')) openDetail(+row.getAttribute('data-id'));
     });
     document.addEventListener('change', function(e){
-      var c = e.target.closest('.dp-check'); if(!c) return;
+      var c = e.target.closest('.dp-check[data-id]'); if(!c) return;
       toggle(+c.getAttribute('data-id'), c.checked);
     });
     document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeFilters(); });
@@ -652,8 +691,11 @@
     var fb = $('dpFBtn'); if(fb){ var m = /\((\d+)\)/.exec(fb.textContent); fb.textContent = (isPhone() ? 'Sort & filter' : 'Filters') + (m ? ' (' + m[1] + ')' : ''); }
   }
   function keepHeaderHeight(){
-    var set = function(){ var h = document.querySelector('header'); document.documentElement.style.setProperty('--dp-hdr', (h ? h.offsetHeight : 0) + 'px'); };
+    var h = document.querySelector('header');
+    var set = function(){ document.documentElement.style.setProperty('--dp-hdr', (h ? h.offsetHeight : 0) + 'px'); };
     set(); window.addEventListener('resize', set);
+    // the header can change height after fonts load
+    if(h && window.ResizeObserver) new ResizeObserver(set).observe(h);
   }
   function activeCount(){
     var n = 0, k;

@@ -44,7 +44,9 @@
 
   <p class="dp-note" id="dpNote" hidden></p>
 
+  <div class="dp-layout">
   <section class="dp-filters" aria-label="Filter diamonds">
+    <p class="dp-fl dp-shapelabel" aria-hidden="true">Shape</p>
     <div class="dp-shapes" id="dpShapes" role="group" aria-label="Shape"></div>
     <div class="dp-fpanel" id="dpFPanel" aria-label="Filters">
       <div class="dp-fpanel-head"><h2 class="dp-fpanel-title">Filters</h2><button type="button" class="dp-btn dp-ghost" data-act="reset">Clear filters</button></div>
@@ -73,6 +75,7 @@
     </div>
   </section>
 
+  <div class="dp-results">
   <div class="dp-bar">
     <p class="dp-count" id="dpCount" aria-live="polite"></p>
     <button type="button" class="dp-btn dp-ghost dp-fbtn" data-act="openfilters" id="dpFBtn" aria-controls="dpFPanel" aria-expanded="false">Filters</button>
@@ -87,11 +90,16 @@
     </div>
   </div>
 
+  <div class="dp-listhead" id="dpListHead" hidden>
+    <label class="dp-allpick"><input type="checkbox" class="dp-allcheck" id="dpAll"> <span id="dpAllText">Select all</span></label>
+  </div>
   <div class="dp-status" id="dpStatus" hidden></div>
   <div class="dp-tablewrap" id="dpTableWrap" hidden><table class="dp-table" id="dpTable"></table></div>
   <div class="dp-grid" id="dpGrid" hidden></div>
   <div class="dp-empty" id="dpEmpty" hidden></div>
   <div class="dp-morewrap"><button type="button" class="dp-btn dp-ghost" id="dpMore" hidden>Show more</button></div>
+  </div>
+  </div>
 </main>
 
 <div class="dp-fshade" data-act="closefilters" hidden></div>
@@ -99,6 +107,7 @@
 <div class="dp-selbar" id="dpSel" hidden>
   <span id="dpSelCount"></span>
   <a class="dp-btn dp-wa" id="dpSelWa" href="#" target="_blank" rel="noopener">Ask on WhatsApp</a>
+  <button type="button" class="dp-btn dp-ghost dp-light" data-act="downloadsel">Download</button>
   <button type="button" class="dp-btn dp-ghost dp-light" data-act="clearsel">Clear</button>
 </div>
 

@@ -10,6 +10,7 @@
     --forest-light:#2B2822;
     --line:#E9E4D8;
     --card-bg:#FFFFFF;
+    color-scheme:light;
     box-sizing:border-box;
     padding-top:env(safe-area-inset-top,0px);
     padding-bottom:env(safe-area-inset-bottom,0px);
@@ -21,14 +22,17 @@
       --ivory:#0E0D0B; --ivory-2:#161412; --charcoal:#F5F1E9; --charcoal-soft:#C9C2B4;
       --gold:#E3C583; --gold-deep:#D4AF6A; --gold-light:#F0DDAF; --forest:#1C1A16; --forest-light:#26221C;
       --line:#2A2622; --card-bg:#171512;
+      color-scheme:dark;
     }
   }
   :root[data-theme="dark"]{
     --ivory:#0E0D0B; --ivory-2:#161412; --charcoal:#F5F1E9; --charcoal-soft:#C9C2B4;
     --gold:#E3C583; --gold-deep:#D4AF6A; --gold-light:#F0DDAF; --forest:#1C1A16; --forest-light:#26221C;
     --line:#2A2622; --card-bg:#171512;
+    color-scheme:dark;
   }
-  html,body{height:100%;}
+  /* min-height, not height: a body fixed to one screen tall lets the sticky header scroll away further down */
+  html{height:100%;} body{min-height:100%;}
   body{
     background:var(--ivory);
     color:var(--charcoal);
@@ -414,7 +418,7 @@
     .mobile-bar a{flex:1; text-align:center; padding:13px 8px; border-radius:2px; font-size:0.9rem; font-weight:500;}
     .mb-wa{background:#3D8A5B; color:#fff;}
     .float-wa{display:none;}
-    body{padding-bottom:72px;}
+    body:has(.mobile-bar){padding-bottom:72px;}
     .hero-cap span{font-size:0.95rem;}
     .hero-proof{font-size:0.76rem;}
   }
