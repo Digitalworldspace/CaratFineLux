@@ -10,6 +10,10 @@
 .dp-head{display:grid; grid-template-columns:auto 1fr; align-items:end; gap:12px 48px; padding-bottom:26px; border-bottom:1px solid var(--dp-rule);}
 .dp-title{font-size:clamp(2.3rem,4.4vw,3.6rem); font-weight:500; letter-spacing:-0.01em; line-height:1;}
 .dp-lede{max-width:56ch; color:var(--dp-soft); font-size:1rem; line-height:1.6; padding-bottom:4px;}
+/* how we work: a quiet line of facts under the heading */
+.dp-trust{grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:6px 24px; margin:2px 0 0; padding:0; list-style:none; font-size:0.86rem; line-height:1.45; color:var(--dp-soft);}
+.dp-trust li{display:flex; align-items:baseline; gap:7px;}
+.dp-trust li::before{content:"\2713"; color:var(--gold-deep); font-size:0.8rem;}
 .dp-note{margin-top:18px; padding:12px 16px; border-left:2px solid var(--gold); background:var(--dp-ledger); font-size:0.92rem;}
 
 /* shape strip: the drawings are the shape filter */
@@ -123,6 +127,7 @@
   display:flex; align-items:center; gap:14px; padding:10px 12px 10px 20px; background:var(--dp-ink); color:var(--dp-paper); border-radius:3px; max-width:calc(100% - 24px);}
 .dp-selbar[hidden]{display:none;}
 .dp-selbar span{font-size:0.92rem; white-space:nowrap;}
+.dp-selbar .dp-selend{display:flex; gap:14px;}
 .dp-light{color:var(--dp-paper); border-color:color-mix(in srgb, var(--dp-paper) 35%, transparent);}
 
 /* detail view */
@@ -283,9 +288,11 @@
   /* selection bar: the count and Clear on top, the two actions below */
   .dp-selbar{display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:10px;}
   .dp-selbar span{grid-column:1; grid-row:1; align-self:center; padding-left:4px;}
-  .dp-selbar [data-act="clearsel"]{grid-column:2; grid-row:1; justify-self:end;}
+  .dp-selbar .dp-selend{grid-column:2; grid-row:1; justify-self:end; gap:6px;}
+  .dp-selbar .dp-selend .dp-btn{padding-left:11px; padding-right:11px;}
   .dp-selbar #dpSelWa{grid-column:1; grid-row:2;}
-  .dp-selbar [data-act="downloadsel"]{grid-column:2; grid-row:2;}
+  .dp-selbar #dpSelMail{grid-column:2; grid-row:2;}
+  .dp-trust{gap:4px 16px; font-size:0.8rem;}
   .dp-selbar .dp-btn{min-height:44px;}
   .dp-specs dt{font-size:0.78rem;}
   .dp-dlg-links a{display:inline-block; padding:11px 0 6px;}
