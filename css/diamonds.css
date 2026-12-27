@@ -297,8 +297,8 @@
   .dp-specs dt{font-size:0.78rem;}
   .dp-dlg-links a{display:inline-block; padding:11px 0 6px;}
 }
-/* computer: the filters sit in a column on the left and stay in view while the list scrolls */
-@media (min-width:1024px){
+/* computer, and a phone in desktop mode (about 980px wide): the filters sit in a column on the left and stay in view while the list scrolls */
+@media (min-width:901px){
   .dp-layout{display:grid; grid-template-columns:clamp(248px,21vw,288px) minmax(0,1fr); gap:0 40px; align-items:start; margin-top:26px;}
   .dp-filters{position:sticky; top:calc(var(--dp-hdr,0px) + 16px); max-height:calc(100vh - var(--dp-hdr,0px) - 32px); overflow-y:auto; overscroll-behavior:contain;
     display:flex; flex-direction:column; padding:0 18px 24px 0; border-right:1px solid var(--dp-rule);
