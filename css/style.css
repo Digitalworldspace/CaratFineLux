@@ -476,14 +476,38 @@
   .stone-hero .hero-proof{color:#9E978A; margin-top:22px; font-size:0.88rem;}
   .btn-light{background:#F5F1E9; color:#15130F;}
   .btn-light:hover{background:#FFFFFF; transform:translateY(-2px);}
-  .stone-hero-art{display:flex; justify-content:center; align-items:center;}
-  .stone-hero-art picture{display:block; width:100%; max-width:600px;}
-  .stone-hero-art img{display:block; width:100%; height:auto;
-    -webkit-mask-image:radial-gradient(circle closest-side, #000 90%, transparent 100%); mask-image:radial-gradient(circle closest-side, #000 90%, transparent 100%);}
+  .stone-hero-art{display:flex; flex-direction:column; justify-content:center; align-items:center;}
+  /* seven stones, each a link to those stones in stock; they float a little and catch the light now and then */
+  .hero-stones{position:relative; width:100%; max-width:600px; aspect-ratio:1/1;
+    background:radial-gradient(circle closest-side at 50% 47%, #3a2f20 0%, #2b2419 20%, #201c15 40%, #19170f 60%, #16140f 80%, #15130F 100%);}
+  .hero-stone{position:absolute; left:var(--x); top:var(--y); width:var(--w); display:block; -webkit-tap-highlight-color:transparent;
+    animation:stoneFloat var(--f,6.4s) ease-in-out var(--fd,0s) infinite;}
+  .hero-stone img{display:block; width:100%; height:auto; transition:transform .35s ease, filter .35s ease;}
+  .hero-stone:hover img,.hero-stone:focus-visible img{transform:scale(1.07); filter:brightness(1.1) drop-shadow(0 0 14px rgba(255,214,150,.28));}
+  .hero-stone:active img{transform:scale(.97);}
+  .hero-stone:focus{outline:none;}
+  .hero-stone:focus-visible{outline:2px solid #E3C583; outline-offset:-6%; border-radius:50%;}
+  @keyframes stoneFloat{0%,100%{transform:translateY(0);} 50%{transform:translateY(-2.6%);}}
+  .hero-tw{position:absolute; left:var(--tx); top:var(--ty); width:26%; aspect-ratio:1/1; pointer-events:none; opacity:0;
+    transform:translate(-50%,-50%) scale(.3);
+    background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle r='18' fill='url(%23g)'/%3E%3Cpath d='M0-50C2.6-9 9-2.6 50 0 9 2.6 2.6 9 0 50-2.6 9-9 2.6-50 0-9-2.6-2.6-9 0-50Z' fill='%23fff'/%3E%3C/svg%3E");
+    animation:stoneTwinkle 5.6s ease-in-out var(--td,0s) infinite;}
+  @keyframes stoneTwinkle{0%,74%,100%{opacity:0; transform:translate(-50%,-50%) scale(.3) rotate(0deg);}
+    82%{opacity:.95; transform:translate(-50%,-50%) scale(1) rotate(25deg);} 90%{opacity:0; transform:translate(-50%,-50%) scale(.45) rotate(45deg);}}
+  .hero-tag{position:absolute; left:50%; bottom:-4%; transform:translateX(-50%); white-space:nowrap; pointer-events:none;
+    font-size:0.78rem; letter-spacing:.02em; color:#F5F1E9; background:rgba(21,19,15,.86); border:1px solid rgba(227,197,131,.5);
+    padding:3px 10px; border-radius:999px; opacity:0; transition:opacity .2s ease;}
+  .hero-stone:hover .hero-tag,.hero-stone:focus-visible .hero-tag{opacity:1;}
+  .hero-pick{margin:6px 0 0; font-style:italic; font-size:0.95rem; color:#C9C2B4; text-align:center;}
+  .hp-mouse{display:none;}
+  @media (hover:hover) and (pointer:fine){ .hp-touch{display:none;} .hp-mouse{display:inline;} }
+  @media (hover:none){ .hero-tag{display:none;} }
+  @media (prefers-reduced-motion:reduce){ .hero-stone{animation:none;} .hero-tw{display:none;} .hero-stone img{transition:none;} }
   @media(max-width:860px){
     .stone-hero-inner{grid-template-columns:1fr; padding:12px 20px 44px; gap:8px;}
     .stone-hero-art{order:-1;}
-    .stone-hero-art picture{max-width:320px;}
+    .hero-stones{max-width:340px;}
+    .hero-pick{font-size:0.9rem; margin:4px 0 18px;}
     .stone-hero h1{font-size:clamp(2.2rem,9vw,2.8rem);}
   }
   .shape-grid{max-width:1120px; margin:0 auto; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:1px; background:var(--line); border:1px solid var(--line);}

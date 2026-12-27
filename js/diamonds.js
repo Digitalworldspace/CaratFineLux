@@ -873,6 +873,17 @@
       $('dpStatus').hidden = true;
       if(demo){ var n = $('dpNote'); n.hidden = false; n.textContent = 'Sample stones for preview only. Your own stock list will replace them.'; }
       if(cols.indexOf(S.sort) < 0) S.sort = cols.indexOf('carat') >= 0 ? 'carat' : 'stock';
+      // a stone on the home page links to one shape in one colour; if none of those is left, show that colour in every shape
+      var askShapes = Object.keys(S.shapes), askCol = S.chips.color ? Object.keys(S.chips.color) : [];
+      if(askShapes.length && askCol.length && !rows.some(matches)){
+        var keepShapes = S.shapes; S.shapes = {};
+        if(rows.some(matches)){
+          var cname = askCol.length > 3 ? 'white' : askCol.join(' or ').toLowerCase(), nn = $('dpNote');
+          nn.textContent = (demo ? nn.textContent + ' ' : '') + 'No ' + cname + ' ' + askShapes.join(' or ').toLowerCase() +
+            ' diamonds are in stock right now, so here are all the ' + cname + ' ones.';
+          nn.hidden = false;
+        } else S.shapes = keepShapes;
+      }
       document.querySelector('.dp-portal').classList.add('is-ready');
       renderShapes(); renderChips(); sortOptions(); wire(); render();
     }).catch(function(err){

@@ -1,0 +1,93 @@
+[
+ {
+  "slug": "marquise-white",
+  "link": "Marquise|white",
+  "label": "White marquise",
+  "w": 354,
+  "h": 210,
+  "left": 36.04,
+  "top": 12.79,
+  "width": 29.5,
+  "tx": 30.8,
+  "ty": 56.8,
+  "kb": 16
+ },
+ {
+  "slug": "hexagonal-yellow",
+  "link": "Hexagonal|Yellow",
+  "label": "Yellow hexagonal",
+  "w": 286,
+  "h": 319,
+  "left": 65.29,
+  "top": 19.75,
+  "width": 23.88,
+  "tx": 25.5,
+  "ty": 71.6,
+  "kb": 18
+ },
+ {
+  "slug": "pear-pink",
+  "link": "Pear|Pink",
+  "label": "Pink pear",
+  "w": 328,
+  "h": 310,
+  "left": 9.42,
+  "top": 19.42,
+  "width": 27.38,
+  "tx": 14.0,
+  "ty": 62.2,
+  "kb": 20
+ },
+ {
+  "slug": "emerald-green",
+  "link": "Emerald|Green",
+  "label": "Green emerald cut",
+  "w": 350,
+  "h": 405,
+  "left": 35.54,
+  "top": 30.54,
+  "width": 29.12,
+  "tx": 38.9,
+  "ty": 15.3,
+  "kb": 26
+ },
+ {
+  "slug": "round-white",
+  "link": "Round|white",
+  "label": "White round",
+  "w": 336,
+  "h": 322,
+  "left": 6.46,
+  "top": 49.17,
+  "width": 28.04,
+  "tx": 69.2,
+  "ty": 30.9,
+  "kb": 20
+ },
+ {
+  "slug": "portuguese-blue",
+  "link": "Portuguese|Blue",
+  "label": "Blue Portuguese cut",
+  "w": 329,
+  "h": 308,
+  "left": 64.0,
+  "top": 51.17,
+  "width": 27.42,
+  "tx": 12.2,
+  "ty": 59.6,
+  "kb": 22
+ },
+ {
+  "slug": "heart-green",
+  "link": "Heart|Green",
+  "label": "Green heart",
+  "w": 332,
+  "h": 300,
+  "left": 36.38,
+  "top": 63.67,
+  "width": 27.71,
+  "tx": 14.0,
+  "ty": 36.4,
+  "kb": 21
+ }
+]

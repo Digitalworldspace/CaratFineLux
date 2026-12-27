@@ -39,7 +39,10 @@
     14,
     90,
     0
-   ]
+   ],
+   "slug": "marquise-white",
+   "link": "Marquise|white",
+   "label": "White marquise"
   },
   {
    "shape": "Pear",
@@ -54,11 +57,14 @@
     20,
     -42,
     0
-   ]
+   ],
+   "slug": "pear-pink",
+   "link": "Pear|Pink",
+   "label": "Pink pear"
   },
   {
-   "shape": "Cushion",
-   "m": "8.80*8.00*5.30",
+   "shape": "Hexagonal",
+   "m": "9.40*7.20*4.70",
    "color": "Intense Yellow",
    "pos": [
     9.9,
@@ -69,7 +75,10 @@
     22,
     10,
     0
-   ]
+   ],
+   "slug": "hexagonal-yellow",
+   "link": "Hexagonal|Yellow",
+   "label": "Yellow hexagonal"
   },
   {
    "shape": "Emerald",
@@ -84,7 +93,10 @@
     24,
     18,
     0
-   ]
+   ],
+   "slug": "emerald-green",
+   "link": "Emerald|Green",
+   "label": "Green emerald cut"
   },
   {
    "shape": "Round",
@@ -99,27 +111,33 @@
     28,
     0,
     0
-   ]
+   ],
+   "slug": "round-white",
+   "link": "Round|white",
+   "label": "White round"
   },
   {
-   "shape": "Oval",
-   "m": "8.60*6.00*3.80",
+   "shape": "Portuguese",
+   "m": "7.90*7.88*5.05",
    "color": "Vivid Blue",
    "pos": [
-    9.6,
+    9.3,
     0.6,
     6.9
    ],
    "rot": [
-    28,
-    62,
+    30,
+    0,
     0
-   ]
+   ],
+   "slug": "portuguese-blue",
+   "link": "Portuguese|Blue",
+   "label": "Blue Portuguese cut"
   },
   {
    "shape": "Heart",
-   "m": "6.80*7.20*4.30",
-   "color": "Vivid Pink",
+   "m": "7.40*7.90*4.70",
+   "color": "Vivid Green",
    "pos": [
     0.2,
     0.4,
@@ -129,7 +147,10 @@
     30,
     0,
     0
-   ]
+   ],
+   "slug": "heart-green",
+   "link": "Heart|Green",
+   "label": "Green heart"
   }
  ]
 }
