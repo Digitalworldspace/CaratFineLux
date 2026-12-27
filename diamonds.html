@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Diamonds in Stock | CaratFineLux</title>
-<meta name="description" content="Diamonds in stock at CaratFineLux, certified and non-certified: filter by shape, carat, color, clarity and lab, see photos and certificates, and ask for any stone on WhatsApp.">
+<meta name="description" content="Lab-grown diamonds in stock at CaratFineLux, with live prices and IGI reports: filter by shape, carat, color, clarity and lab, see photos and videos, and ask for any stone on WhatsApp or by email.">
 <link rel="icon" type="image/x-icon" href="favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png">
 <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
@@ -39,7 +39,13 @@
 <main class="dp-portal" id="portal">
   <div class="dp-head">
     <h1 class="dp-title">Diamonds</h1>
-    <p class="dp-lede">Every stone we have in stock, certified and non-certified. Pick a shape, narrow the list, then send us the stock numbers you like on WhatsApp.</p>
+    <p class="dp-lede">Every stone we have in stock, with live prices. Nearly all of them have an IGI report that you can check on IGI's website.</p>
+    <ul class="dp-trust" aria-label="How we work">
+      <li>No minimum: one stone is fine</li>
+      <li>Tracked delivery in 5 to 7 working days after payment</li>
+      <li>Pay by bank transfer (SWIFT), PayPal or Payoneer</li>
+      <li>Visitors welcome at our office in Surat, India</li>
+    </ul>
   </div>
 
   <p class="dp-note" id="dpNote" hidden></p>
@@ -63,7 +69,7 @@
         </div>
         <div class="dp-f dp-search">
           <label class="dp-fl" for="dpQ">Search</label>
-          <input id="dpQ" type="search" placeholder="Stock or certificate number" autocomplete="off">
+          <input id="dpQ" type="search" placeholder="Stock or IGI report number" autocomplete="off">
         </div>
       </div>
       <div class="dp-chiprows" id="dpChips"></div>
@@ -107,8 +113,9 @@
 <div class="dp-selbar" id="dpSel" hidden>
   <span id="dpSelCount"></span>
   <a class="dp-btn dp-wa" id="dpSelWa" href="#" target="_blank" rel="noopener">Ask on WhatsApp</a>
-  <button type="button" class="dp-btn dp-ghost dp-light" data-act="downloadsel">Download</button>
-  <button type="button" class="dp-btn dp-ghost dp-light" data-act="clearsel">Clear</button>
+  <a class="dp-btn dp-ghost dp-light" id="dpSelMail" href="#">Ask by email</a>
+  <div class="dp-selend"><button type="button" class="dp-btn dp-ghost dp-light" data-act="downloadsel">Download</button>
+  <button type="button" class="dp-btn dp-ghost dp-light" data-act="clearsel">Clear</button></div>
 </div>
 
 <dialog class="dp-dialog" id="dpDialog" aria-label="Diamond details"></dialog>

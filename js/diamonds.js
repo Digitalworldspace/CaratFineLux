@@ -8,6 +8,8 @@
   var CONFIG = {
     brand: 'CaratFineLux',
     whatsapp: '916352925472',
+    email: 'caratfinelux@gmail.com',
+    igiCheck: 'https://www.igi.org/verify-your-report/', // IGI's own page for checking a report number
     currency: 'USD',          // currency of the price columns in the stock file
     showPrices: true,         // false hides every price column and the price filter
     files: ['data/diamonds.xlsx', 'data/diamonds.csv'],
@@ -31,8 +33,8 @@
     ['discount', 'Discount', /disc|^back$|^back ?%$/],
     ['rap', 'Rap price', /^rap|rapaport/],
     ['price', 'Price', /total|amount|^amt|^price$|^net ?price|^final ?price|^value$|^price ?\(?(usd|\$)\)?$/],
-    ['certurl', 'Certificate link', /(cert|report).*(link|url)|^cert(ificate)? ?pdf$/],
-    ['certno', 'Certificate no', /(cert|report).*(no|num|#)|^report$|^certificate$|^cert$|^lab ?no$/],
+    ['certurl', 'Report link', /(cert|report).*(link|url)|^cert(ificate)? ?pdf$/],
+    ['certno', 'Report no', /(cert|report).*(no|num|#)|^report$|^certificate$|^cert$|^lab ?no$/],
     ['lab', 'Lab', /^lab$|laboratory|grading ?lab|^cert ?lab$|^lab ?name$/],
     ['image', 'Photo', /image|photo|^img|picture|^pic/],
     ['video', 'Video', /video|360|^v ?360/],
@@ -269,9 +271,12 @@
       ['cut', 'polish', 'symmetry'].forEach(function(k){ if(f[k]) f[k] = normGrade(f[k]); });
       if(f.fluor) f.fluor = normFluor(f.fluor);
       if(f.lab) f.lab = String(f.lab).toUpperCase().trim();
+      // an IGI report number with no report link: link to IGI's own page, where anyone can check the number
+      var igi = !f.certurl && !!f.certno && f.lab === 'IGI';
+      if(igi) f.certurl = CONFIG.igiCheck;
       var noStock = !f.stock;
       if(noStock) f.stock = 'Row ' + (r - h);
-      out.push({ id: out.length, f: f, x: x, noStock: noStock });
+      out.push({ id: out.length, f: f, x: x, noStock: noStock, igi: igi });
     }
     // a column called "Cert" or "Certificate" often holds the lab name (IGI, GIA...), not a number
     if(!used.lab && used.certno){
@@ -466,7 +471,7 @@
           '<button type="button" class="dp-sortbtn" data-sort="' + k + '">' + esc(LABEL[k]) + sortMark(k) + '</button></th>';
       }).join('') +
       extra.map(function(n){ return '<th scope="col">' + esc(n) + '</th>'; }).join('') +
-      (hasVideo ? '<th scope="col" class="c-media">Video</th>' : '') + (hasCert ? '<th scope="col" class="c-media">Certificate</th>' : '') +
+      (hasVideo ? '<th scope="col" class="c-media">Video</th>' : '') + (hasCert ? '<th scope="col" class="c-media">Report</th>' : '') +
       '<th scope="col" class="c-media">In a ring</th></tr></thead>';
     var body = '<tbody>' + slice.map(function(o){
       var on = !!selected[o.id];
@@ -480,7 +485,7 @@
         }).join('') +
         extra.map(function(n){ var v = o.x[n] || ''; return '<td>' + (isUrl(v) ? '<a href="' + esc(v) + '" target="_blank" rel="noopener">Open</a>' : esc(v)) + '</td>'; }).join('') +
         (hasVideo ? '<td class="c-media">' + (o.f.video ? '<a href="' + esc(o.f.video) + '" target="_blank" rel="noopener">Watch</a>' : '') + '</td>' : '') +
-        (hasCert ? '<td class="c-media">' + (o.f.certurl ? '<a href="' + esc(o.f.certurl) + '" target="_blank" rel="noopener">View</a>' : '') + '</td>' : '') +
+        (hasCert ? '<td class="c-media">' + (o.f.certurl ? '<a href="' + esc(o.f.certurl) + '" target="_blank" rel="noopener"' + (o.igi ? ' aria-label="Check IGI report ' + esc(o.f.certno) + ' on IGI\'s website">Check on IGI' : '>View') + '</a>' : '') + '</td>' : '') +
         '<td class="c-media"><button type="button" class="dp-linkbtn" data-ring="' + o.id + '" aria-label="See ' + esc(o.f.stock) + ' in a ring">See</button></td></tr>';
     }).join('') + '</tbody>';
     $('dpTable').innerHTML = '<caption class="sr">Diamonds in stock</caption>' + head + body;
@@ -505,9 +510,9 @@
   // ---------- selection and WhatsApp enquiry ----------
   function line(o){
     var f = o.f;
-    return [f.stock, titleOf(o), f.color, f.clarity, f.cut, f.lab, f.certno ? 'cert ' + f.certno : ''].filter(Boolean).join(', ');
+    return [f.stock, titleOf(o), f.color, f.clarity, f.cut, f.lab, f.certno ? 'report ' + f.certno : ''].filter(Boolean).join(', ');
   }
-  function waLink(items, extra){
+  function enquiryText(items, extra){
     var head = 'Hi ' + CONFIG.brand + ', I would like to know more about ' + (items.length > 1 ? 'these ' + items.length + ' diamonds' : 'this diamond') + ':\n', text;
     if(items.length <= 20){
       text = head + items.map(function(o, i){ return (items.length > 1 ? (i + 1) + '. ' : '') + line(o); }).join('\n') + (extra ? '\n' + extra : '');
@@ -521,7 +526,13 @@
       }
       text = head + 'Stock numbers: ' + nums.join(', ') + (rest ? ', and ' + rest + ' more. I can send you the full list.' : '.');
     }
-    return 'https://wa.me/' + CONFIG.whatsapp + '?text=' + encodeURIComponent(text);
+    return text;
+  }
+  function waLink(items, extra){ return 'https://wa.me/' + CONFIG.whatsapp + '?text=' + encodeURIComponent(enquiryText(items, extra)); }
+  // the same enquiry by email, for buyers who would rather write than use WhatsApp
+  function mailLink(items, extra){
+    var subject = 'Stone enquiry: ' + (items.length === 1 ? items[0].f.stock : items.length + ' stones');
+    return 'mailto:' + CONFIG.email + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(enquiryText(items, extra));
   }
   // selected stones in the order the customer sees them, then any that the filters now hide
   function selectedItems(){
@@ -552,6 +563,7 @@
     var items = selectedItems();
     $('dpSelCount').textContent = items.length + (items.length === 1 ? ' stone selected' : ' stones selected');
     $('dpSelWa').href = waLink(items);
+    $('dpSelMail').href = mailLink(items);
   }
   function toggle(id, on){
     if(on) selected[id] = 1; else delete selected[id];
@@ -674,7 +686,8 @@
     var specs = cols.filter(function(k){ return k !== 'stock'; }).map(function(k){ return spec(LABEL[k], cellText(k, f[k])); }).join('') +
       extra.map(function(n){ var v = o.x[n]; return v && !isUrl(v) ? spec(n, v) : ''; }).join('');
     var links = [];
-    if(f.certurl) links.push('<a href="' + esc(f.certurl) + '" target="_blank" rel="noopener">View certificate</a>');
+    if(f.certurl) links.push('<a href="' + esc(f.certurl) + '" target="_blank" rel="noopener">' + (o.igi ? 'Check report ' + esc(f.certno) + ' on IGI\u2019s website' : 'View report') + '</a>');
+    links.push('<a href="' + esc(mailLink([o])) + '">Ask about this stone by email</a>');
     if(f.video) links.push('<a href="' + esc(f.video) + '" target="_blank" rel="noopener">Open video in a new tab</a>');
     if(photo && isUrl(f.image)) links.push('<a href="' + esc(f.image) + '" target="_blank" rel="noopener">Open photo in a new tab</a>');
     dlg.innerHTML = '<div class="dp-dlg"><button type="button" class="dp-close" data-act="close" aria-label="Close">×</button>' +
@@ -701,7 +714,7 @@
   // ---------- download the filtered list ----------
   function download(items, name){
     items = items || list;
-    var heads = cols.map(function(k){ return LABEL[k]; }).concat(extra, ['Photo', 'Video', 'Certificate link']);
+    var heads = cols.map(function(k){ return LABEL[k]; }).concat(extra, ['Photo', 'Video', 'Report link']);
     var q = function(s){ s = String(s == null ? '' : s); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     var lines = [heads.map(q).join(',')].concat(items.map(function(o){
       return cols.map(function(k){ return q(o.f[k] != null ? o.f[k] : ''); }).concat(extra.map(function(n){ return q(o.x[n] || ''); }),
