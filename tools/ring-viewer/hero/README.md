@@ -13,4 +13,4 @@ On the home page each stone is its own image in `images/hero/`, a link to those 
 
 If a stone's shape and colour are no longer in stock, the stock page shows that colour in every shape, with a note.
 
-On the page the six outer stones sit on a circle (radius 31% of the square, every 60 degrees from the top) around the green emerald in the middle. `.hero-orbit` turns the circle once every 40 s while each stone's `.hs-up` turns back the same amount, so the stones stay upright. Light rays turn behind the centre, and a lens flare (`.hero-tw`) lights one stone each second. The turning stops under the mouse and for visitors who reduce motion.
+On the page the seven stones run past in a row, like a news ticker (`.stone-ticker`). The row is in the page three times (the two copies are hidden from screen readers and keyboard), and `.st-track` moves left by one copy each loop, so it never runs out on a wide screen: 40 s a loop on a computer, 26 s on a phone. A lens flare (`.hero-tw`) lights one stone at a time. The row stops under the mouse; for visitors who reduce motion it stands still and can be scrolled by hand.
