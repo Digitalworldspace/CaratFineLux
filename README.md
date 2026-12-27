@@ -70,6 +70,10 @@ Any other column is shown too, under its own name. `data/diamonds-template.csv` 
 - From a stock file without a photo column, put photos in `images/diamonds/`, named with the stock number, for example `A1234.jpg`.
 - A stone without a photo shows a line drawing of its shape.
 
+### Home page stone
+
+The home page header shows a stone in 3D that turns by itself and follows a finger or the mouse. The buttons under it change the stone (seven shape and colour pairs that are in stock), and a tap on the stone, or the link under the buttons, opens those stones on the stock page. The link says how many are in stock now. See `tools/ring-viewer/hero/README.md`.
+
 ### See it in a ring
 
 Every stone has a "See it in a ring" button (in the table: the "In a ring" column). It opens the stone in 3D, set in a ring that the buyer can turn and zoom, with six settings (solitaire, halo, hidden halo, pavé band, three stone, bezel) and four metals.
