@@ -1,0 +1,12 @@
+{
+  "name": "cfl-ring-viewer",
+  "private": true,
+  "description": "3D ring viewer for the CaratFineLux diamond portal. Builds js/ring-viewer.js.",
+  "scripts": {
+    "build": "esbuild src/ring-viewer.js --bundle --format=esm --minify --legal-comments=eof --target=es2019 --outfile=../../js/ring-viewer.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.188.0"
+  }
+}

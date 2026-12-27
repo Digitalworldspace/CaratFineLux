@@ -15,6 +15,7 @@
     photoFolder: 'images/diamonds/', // photos named by stock number, e.g. images/diamonds/A1234.jpg
     pageSize: 60,
     xlsxLib: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
+    ringViewer: 'js/ring-viewer.js', // 3D view of a stone set in a ring (built from tools/ring-viewer)
     // stock in Supabase (table "diamonds"). This is the public "anon" key: it can only read what the table's rules allow.
     supabase: {
       url: 'https://mipngqdpapqbwjrdowpp.supabase.co',
@@ -465,7 +466,8 @@
           '<button type="button" class="dp-sortbtn" data-sort="' + k + '">' + esc(LABEL[k]) + sortMark(k) + '</button></th>';
       }).join('') +
       extra.map(function(n){ return '<th scope="col">' + esc(n) + '</th>'; }).join('') +
-      (hasVideo ? '<th scope="col" class="c-media">Video</th>' : '') + (hasCert ? '<th scope="col" class="c-media">Certificate</th>' : '') + '</tr></thead>';
+      (hasVideo ? '<th scope="col" class="c-media">Video</th>' : '') + (hasCert ? '<th scope="col" class="c-media">Certificate</th>' : '') +
+      '<th scope="col" class="c-media">In a ring</th></tr></thead>';
     var body = '<tbody>' + slice.map(function(o){
       var on = !!selected[o.id];
       return '<tr data-id="' + o.id + '"' + (on ? ' class="is-sel"' : '') + '>' +
@@ -478,7 +480,8 @@
         }).join('') +
         extra.map(function(n){ var v = o.x[n] || ''; return '<td>' + (isUrl(v) ? '<a href="' + esc(v) + '" target="_blank" rel="noopener">Open</a>' : esc(v)) + '</td>'; }).join('') +
         (hasVideo ? '<td class="c-media">' + (o.f.video ? '<a href="' + esc(o.f.video) + '" target="_blank" rel="noopener">Watch</a>' : '') + '</td>' : '') +
-        (hasCert ? '<td class="c-media">' + (o.f.certurl ? '<a href="' + esc(o.f.certurl) + '" target="_blank" rel="noopener">View</a>' : '') + '</td>' : '') + '</tr>';
+        (hasCert ? '<td class="c-media">' + (o.f.certurl ? '<a href="' + esc(o.f.certurl) + '" target="_blank" rel="noopener">View</a>' : '') + '</td>' : '') +
+        '<td class="c-media"><button type="button" class="dp-linkbtn" data-ring="' + o.id + '" aria-label="See ' + esc(o.f.stock) + ' in a ring">See</button></td></tr>';
     }).join('') + '</tbody>';
     $('dpTable').innerHTML = '<caption class="sr">Diamonds in stock</caption>' + head + body;
   }
@@ -494,7 +497,8 @@
         '<div class="dp-tile-body"><p class="dp-stock">' + esc(f.stock) + '</p><h2 class="dp-name">' + esc(titleOf(o)) + '</h2>' +
         '<dl class="dp-specs">' + spec('Color', f.color) + spec('Clarity', f.clarity) + spec('Cut', f.cut) + spec('Lab', f.lab) + '</dl>' +
         (price ? '<p class="dp-price">' + esc(price) + '</p>' : '') +
-        '<label class="dp-pick"><input type="checkbox" class="dp-check" data-id="' + o.id + '"' + (on ? ' checked' : '') + '> Select</label></div></article>';
+        '<div class="dp-tile-foot"><label class="dp-pick"><input type="checkbox" class="dp-check" data-id="' + o.id + '"' + (on ? ' checked' : '') + '> Select</label>' +
+        '<button type="button" class="dp-ringbtn" data-ring="' + o.id + '">' + RING_ICON + 'See it in a ring</button></div></div></article>';
     }).join('');
   }
 
@@ -503,10 +507,10 @@
     var f = o.f;
     return [f.stock, titleOf(o), f.color, f.clarity, f.cut, f.lab, f.certno ? 'cert ' + f.certno : ''].filter(Boolean).join(', ');
   }
-  function waLink(items){
+  function waLink(items, extra){
     var head = 'Hi ' + CONFIG.brand + ', I would like to know more about ' + (items.length > 1 ? 'these ' + items.length + ' diamonds' : 'this diamond') + ':\n', text;
     if(items.length <= 20){
-      text = head + items.map(function(o, i){ return (items.length > 1 ? (i + 1) + '. ' : '') + line(o); }).join('\n');
+      text = head + items.map(function(o, i){ return (items.length > 1 ? (i + 1) + '. ' : '') + line(o); }).join('\n') + (extra ? '\n' + extra : '');
     } else {
       // a long selection goes as stock numbers only, so the message stays short enough for WhatsApp
       var nums = [], len = head.length + 16, rest = 0;
@@ -557,19 +561,116 @@
   }
 
   // ---------- detail view ----------
-  function openDetail(id){
+  var RING_SETTINGS = [['solitaire', 'Solitaire'], ['halo', 'Halo'], ['hidden', 'Hidden halo'], ['pave', 'Pavé band'], ['three', 'Three stone'], ['bezel', 'Bezel']];
+  var RING_METALS = [['yellow', 'Yellow gold', '#e9c27c'], ['white', 'White gold', '#e4e4e1'], ['rose', 'Rose gold', '#efb39b'], ['platinum', 'Platinum', '#cfcfcb']];
+  var RING_ICON = '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="12.5" r="5.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M7.6 4.2h4.8L14 6l-4 3.2L6 6z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+  var ring = { mod: null, view: null, id: null,
+    set: (function(v){ return RING_SETTINGS.some(function(r){ return r[0] === v; }) ? v : 'solitaire'; })(store('cfl-ring-set')),
+    metal: (function(v){ return RING_METALS.some(function(r){ return r[0] === v; }) ? v : 'yellow'; })(store('cfl-ring-metal')) };
+  function nameOf(list, k){ for(var i = 0; i < list.length; i++){ if(list[i][0] === k) return list[i][1]; } return list[0][1]; }
+  function ringNote(){
+    var set = nameOf(RING_SETTINGS, ring.set).toLowerCase();
+    return 'I would like it in a ' + set + (/ring|band/.test(set) ? '' : ' ring') + ' in ' + nameOf(RING_METALS, ring.metal).toLowerCase() + '.';
+  }
+  function ringModule(){
+    // loaded only when someone opens the ring view; import() is wrapped so older browsers still read this file
+    if(!ring.mod){
+      try{ ring.mod = (new Function('u', 'return import(u)'))(new URL(CONFIG.ringViewer, document.baseURI).href); }
+      catch(e){ ring.mod = Promise.reject(e); }
+      ring.mod.catch(function(){ ring.mod = null; });
+    }
+    return ring.mod;
+  }
+  // the stone as the 3D view needs it: a fancy colour goes with its intensity and overtone ("Vivid Green", "Intense Yellowish Pink")
+  function ringFields(o){
+    var f = {}, k, fancy = '', inten = '', over = '';
+    for(k in o.f) f[k] = o.f[k];
+    for(k in o.x){
+      var v = String(o.x[k] == null ? '' : o.x[k]).trim(); if(!v) continue;
+      if(/intens/i.test(k)) inten = v;
+      else if(/overtone/i.test(k)) over = v;
+      else if(/fancy/i.test(k) && /colou?r/i.test(k)) fancy = v;
+    }
+    if(fancy) f.color = [inten, over, fancy].filter(Boolean).join(' ');
+    return f;
+  }
+  function ringSizeText(v){
+    var st = v && v.stone; if(!st) return '';
+    var mm = function(n){ return n.toFixed(2).replace(/\.?0+$/, ''); };
+    var size = st.key === 'round' || st.key === 'portuguese' ? mm(st.W) + ' mm across' : mm(st.L) + ' × ' + mm(st.W) + ' mm';
+    return (st.measured ? 'Drawn to this stone\u2019s size, ' : 'Size worked out from the carat weight, about ') + size +
+      (st.given === 'other' ? ', with the shape drawn as ' + st.key : '') + ', on a size 6.5 (US) band.';
+  }
+  function updateRingUi(o){
+    var dlg = $('dpDialog');
+    dlg.querySelectorAll('[data-ring-set]').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-ring-set') === ring.set ? 'true' : 'false'); });
+    dlg.querySelectorAll('[data-ring-metal]').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-ring-metal') === ring.metal ? 'true' : 'false'); });
+    var wa = dlg.querySelector('.dp-dlg-wa'), showing = !!dlg.querySelector('.dp-media[data-show="ring"]');
+    if(wa && o){
+      wa.href = waLink([o], showing ? ringNote() : '');
+      wa.textContent = showing ? 'Ask about this ring on WhatsApp' : 'Ask about this stone on WhatsApp';
+    }
+    var size = dlg.querySelector('.dp-ring-size');
+    if(size) size.textContent = ringSizeText(ring.view);
+  }
+  function showRing(o){
+    var box = $('dpDialog').querySelector('.dp-media-ring');
+    if(!box || (ring.view && ring.id === o.id)) return;
+    hideRing();
+    ring.id = o.id;
+    box.innerHTML = '<p class="dp-ring-wait">Making the ring…</p>';
+    ringModule().then(function(m){
+      if(ring.id !== o.id || !box.isConnected) return; // the buyer has moved on
+      box.innerHTML = '';
+      try{ ring.view = m.mountRing(box, ringFields(o), { setting: ring.set, metal: ring.metal }); }
+      catch(e){ box.innerHTML = '<p class="dp-ring-wait">This browser cannot show the 3D ring. The photo and video tabs still work.</p>'; return; }
+      updateRingUi(o);
+    }, function(){
+      if(ring.id === o.id) box.innerHTML = '<p class="dp-ring-wait">The 3D ring could not load. Check the connection and open this tab again.</p>';
+    });
+  }
+  function hideRing(){
+    if(ring.view){ try{ ring.view.dispose(); }catch(e){} }
+    ring.view = null; ring.id = null;
+  }
+  function showMedia(which){
+    var dlg = $('dpDialog'), box = dlg.querySelector('.dp-media'); if(!box) return;
+    var id = +box.getAttribute('data-id'), o = rows[id];
+    box.setAttribute('data-show', which);
+    dlg.querySelectorAll('.dp-media-tabs button').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-media') === which ? 'true' : 'false'); });
+    var ui = dlg.querySelector('.dp-ring-ui'); if(ui) ui.hidden = which !== 'ring';
+    var v = dlg.querySelector('.dp-media-video video'); if(v && which !== 'video') v.pause();
+    if(which === 'ring') showRing(o); else hideRing();
+    updateRingUi(o);
+  }
+
+  function openDetail(id, view){
     var o = rows[id]; if(!o) return;
+    hideRing();
     var f = o.f, dlg = $('dpDialog'), media = '';
     var photo = photoUrl(o);
+    var vid = '';
     if(f.video){
-      var vid = /\.(mp4|webm|mov)(\?|$)/i.test(f.video)
+      vid = /\.(mp4|webm|mov)(\?|$)/i.test(f.video)
         ? '<video src="' + esc(f.video) + '" controls playsinline muted loop></video>'
         : '<iframe src="' + esc(f.video) + '" title="Video of ' + esc(titleOf(o)) + '" loading="lazy" allowfullscreen></iframe>';
-      media = '<div class="dp-media-tabs" role="group" aria-label="Picture or video">' + '<button type="button" data-media="photo" aria-pressed="true">Photo</button><button type="button" data-media="video" aria-pressed="false">Video</button></div>' +
-        '<div class="dp-media" data-show="photo"><div class="dp-media-photo">' + pictureHtml(o, 'dp-big') + '</div><div class="dp-media-video">' + vid + '</div></div>';
-    } else {
-      media = '<div class="dp-media" data-show="photo"><div class="dp-media-photo">' + pictureHtml(o, 'dp-big') + '</div></div>';
     }
+    media = '<div class="dp-media-tabs" role="group" aria-label="Photo, video or ring">' +
+      '<button type="button" data-media="photo" aria-pressed="true">Photo</button>' +
+      (f.video ? '<button type="button" data-media="video" aria-pressed="false">Video</button>' : '') +
+      '<button type="button" data-media="ring" aria-pressed="false">In a ring</button></div>' +
+      '<div class="dp-media" data-show="photo" data-id="' + o.id + '"><div class="dp-media-photo">' + pictureHtml(o, 'dp-big') + '</div>' +
+      (f.video ? '<div class="dp-media-video">' + vid + '</div>' : '') +
+      '<div class="dp-media-ring"></div></div>' +
+      '<div class="dp-ring-ui" hidden>' +
+        '<div class="dp-ring-row" role="group" aria-label="Setting"><span class="dp-fl">Setting</span><div class="dp-chips">' +
+          RING_SETTINGS.map(function(r){ return '<button type="button" class="dp-chip" data-ring-set="' + r[0] + '" aria-pressed="false">' + r[1] + '</button>'; }).join('') +
+        '</div></div>' +
+        '<div class="dp-ring-row" role="group" aria-label="Metal"><span class="dp-fl">Metal</span><div class="dp-chips">' +
+          RING_METALS.map(function(r){ return '<button type="button" class="dp-chip dp-metal" data-ring-metal="' + r[0] + '" aria-pressed="false"><span class="dp-swatch" style="background:' + r[2] + '"></span>' + r[1] + '</button>'; }).join('') +
+        '</div></div>' +
+        '<p class="dp-ring-note">Drag to turn the ring, pinch or scroll to zoom. <span class="dp-ring-size"></span> A guide to the look: the finished ring can differ.</p>' +
+      '</div>';
     var specs = cols.filter(function(k){ return k !== 'stock'; }).map(function(k){ return spec(LABEL[k], cellText(k, f[k])); }).join('') +
       extra.map(function(n){ var v = o.x[n]; return v && !isUrl(v) ? spec(n, v) : ''; }).join('');
     var links = [];
@@ -582,14 +683,16 @@
       (cols.indexOf('price') >= 0 ? '<p class="dp-dlg-price">' + esc(f.price != null && f.price !== '' ? fmtMoney(f.price) : 'Price on request') + '</p>' : '') +
       '<dl class="dp-dlg-specs">' + specs + '</dl>' +
       (links.length ? '<p class="dp-dlg-links">' + links.join('') + '</p>' : '') +
-      '<div class="dp-dlg-actions"><a class="dp-btn dp-wa" href="' + esc(waLink([o])) + '" target="_blank" rel="noopener">Ask about this stone on WhatsApp</a>' +
+      '<div class="dp-dlg-actions"><a class="dp-btn dp-wa dp-dlg-wa" href="' + esc(waLink([o])) + '" target="_blank" rel="noopener">Ask about this stone on WhatsApp</a>' +
       '<button type="button" class="dp-btn dp-ghost" data-act="pick" data-id="' + o.id + '">' + (selected[o.id] ? 'Remove from selection' : 'Add to selection') + '</button></div>' +
       '</div></div>';
     if(dlg.showModal){ if(!dlg.open) dlg.showModal(); } else { dlg.setAttribute('open', ''); }
+    if(view === 'ring') showMedia('ring'); else updateRingUi(o);
     var c = dlg.querySelector('.dp-close'); if(c) c.focus();
   }
   function closeDetail(){
     var dlg = $('dpDialog');
+    hideRing();
     var v = dlg.querySelector('video'); if(v) v.pause();
     var fr = dlg.querySelector('iframe'); if(fr) fr.src = 'about:blank';
     if(dlg.close && dlg.open) dlg.close(); else dlg.removeAttribute('open');
@@ -650,13 +753,17 @@
       if(t.closest('[data-act="closefilters"]')){ closeFilters(); return; }
       var sb = t.closest('.dp-sortbtn');
       if(sb){ var k = sb.getAttribute('data-sort'); if(S.sort === k) S.dir = -S.dir; else { S.sort = k; S.dir = 1; } sortOptions(); render(); return; }
+      var rb = t.closest('[data-ring]'); if(rb){ openDetail(+rb.getAttribute('data-ring'), 'ring'); return; }
       var op = t.closest('.dp-open'); if(op){ openDetail(+op.getAttribute('data-id')); return; }
+      var rs = t.closest('[data-ring-set]');
+      if(rs){ ring.set = rs.getAttribute('data-ring-set'); store('cfl-ring-set', ring.set); if(ring.view) ring.view.set({ setting: ring.set }); updateRingUi(rows[ring.id]); return; }
+      var rm = t.closest('[data-ring-metal]');
+      if(rm){ ring.metal = rm.getAttribute('data-ring-metal'); store('cfl-ring-metal', ring.metal); if(ring.view) ring.view.set({ metal: ring.metal }); updateRingUi(rows[ring.id]); return; }
       if(t.closest('[data-act="close"]')){ closeDetail(); return; }
       var pk = t.closest('[data-act="pick"]');
       if(pk){ var id = +pk.getAttribute('data-id'); toggle(id, !selected[id]); pk.textContent = selected[id] ? 'Remove from selection' : 'Add to selection'; return; }
       var mt = t.closest('[data-media]');
-      if(mt){ var box = mt.closest('.dp-dlg').querySelector('.dp-media'); box.setAttribute('data-show', mt.getAttribute('data-media'));
-        mt.parentNode.querySelectorAll('button').forEach(function(b){ b.setAttribute('aria-pressed', b === mt ? 'true' : 'false'); }); return; }
+      if(mt){ showMedia(mt.getAttribute('data-media')); return; }
       if(t.closest('[data-act="clearsel"]')){ setMany(Object.keys(selected), false); return; }
       if(t.closest('[data-act="downloadsel"]')){ download(selectedItems(), '-selected-diamonds'); return; }
       var row = t.closest('.dp-table tbody tr');

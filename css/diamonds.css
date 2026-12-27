@@ -152,6 +152,28 @@
 .dp-dlg-links a{color:var(--gold-deep); border-bottom:1px solid currentColor;}
 .dp-dlg-actions{display:flex; flex-wrap:wrap; gap:10px; margin-top:6px;}
 
+/* ring view: the stone set in a ring, in 3D (js/ring-viewer.js, loaded on first use) */
+.dp-tile-foot{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px;}
+.dp-ringbtn{display:inline-flex; align-items:center; gap:6px; font:inherit; font-size:0.86rem; color:var(--gold-deep); background:none; border:0; padding:4px 0;
+  border-bottom:1px solid transparent; cursor:pointer;}
+.dp-ringbtn:hover{border-bottom-color:currentColor;}
+.dp-ringbtn svg{width:18px; height:18px; flex:none;}
+.dp-linkbtn{font:inherit; color:var(--gold-deep); background:none; border:0; padding:0; border-bottom:1px solid currentColor; cursor:pointer;}
+.dp-media-ring{position:absolute; inset:0; display:none; background:radial-gradient(ellipse at 50% 40%, color-mix(in srgb, #fff 55%, var(--dp-ledger)) 0%, var(--dp-ledger) 72%);}
+.dp-media[data-show="ring"] .dp-media-ring{display:block;}
+.dp-media[data-show="ring"] .dp-media-photo,.dp-media[data-show="ring"] .dp-media-video{display:none;}
+.dp-ring-canvas{display:block; width:100%; height:100%; touch-action:none; cursor:grab;}
+.dp-ring-canvas:active{cursor:grabbing;}
+.dp-ring-wait{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:24px; text-align:center; color:var(--dp-soft); font-size:0.92rem; line-height:1.5;}
+.dp-ring-ui{display:flex; flex-direction:column; gap:10px; padding:14px 16px 16px; border-top:1px solid var(--dp-rule);}
+.dp-ring-ui[hidden]{display:none;}
+.dp-ring-row{display:flex; align-items:center; flex-wrap:wrap; gap:8px 10px;}
+.dp-ring-row .dp-fl{min-width:58px;}
+.dp-metal{display:inline-flex; align-items:center; gap:7px;}
+.dp-swatch{width:12px; height:12px; border-radius:50%; flex:none; box-shadow:inset 0 0 0 1px rgba(0,0,0,0.18);}
+.dp-chip[aria-pressed="true"] .dp-swatch{box-shadow:inset 0 0 0 1px rgba(255,255,255,0.45);}
+.dp-ring-note{font-size:0.8rem; line-height:1.5; color:var(--dp-soft);}
+
 @media (max-width:900px){
   .dp-head{grid-template-columns:1fr;}
   .dp-dlg{grid-template-columns:1fr;}
@@ -224,6 +246,11 @@
   .dp-dlg-actions{position:sticky; bottom:0; padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px)); background:var(--dp-paper); border-top:1px solid var(--dp-rule);}
   .dp-dlg-actions .dp-btn{flex:1 1 100%; min-height:46px;}
   .dp-close{position:fixed; top:calc(10px + env(safe-area-inset-top,0px)); right:12px;}
+  .dp-ring-ui{padding:12px 16px 14px;}
+  .dp-ring-row{flex-direction:column; align-items:stretch; gap:6px;}
+  .dp-ring-row .dp-chip{min-height:40px;}
+  .dp-ringbtn{min-height:40px;}
+  .dp-tile-foot{flex-direction:column; align-items:flex-start; gap:0;}
 
   /* selection bar */
   .dp-selbar{left:12px; right:12px; transform:none; justify-content:space-between; padding:8px 8px 8px 14px;}
