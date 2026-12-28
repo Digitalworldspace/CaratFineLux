@@ -21,7 +21,10 @@
     <a class="logo" href="index.html">CaratFineLux</a>
     <span class="ad-where">Stock admin</span>
     <div class="ad-who" id="adWho" hidden>
-      <a class="ad-btn" href="https://claude.ai/artifact/VZZCbiLYHA9KMhx3UR1C7C" target="_blank" rel="noopener">Live dashboard</a>
+      <div class="ad-seg ad-views" role="group" aria-label="Show">
+        <button type="button" data-adview="stock" aria-pressed="true">Stock</button>
+        <button type="button" data-adview="analysis" aria-pressed="false">Analysis</button>
+      </div>
       <span class="ad-email" id="adEmail"></span>
       <button class="ad-btn ad-quiet" type="button" data-act="signout">Sign out</button>
     </div>
@@ -111,6 +114,133 @@
     <div class="ad-empty" id="adEmpty" hidden></div>
     <button class="ad-btn ad-quiet ad-more" type="button" id="adMore" data-act="more" hidden></button>
   </section>
+
+  <!-- Analysis: numbers for both businesses, filled by js/admin-analysis.js -->
+  <section class="an" id="adAnalysis" lang="gu" aria-labelledby="anTitle" hidden>
+    <div class="ad-head">
+      <div class="ad-headtext">
+        <h1 class="ad-title" id="anTitle" lang="en">Analysis</h1>
+        <p class="ad-count" id="anSynced" aria-live="polite"></p>
+      </div>
+      <div class="ad-actions an-actions">
+        <button class="ad-btn" type="button" id="anRefresh">નવા આંકડા લાવો</button>
+      </div>
+    </div>
+
+    <div class="an-tabs" role="tablist" aria-label="ધંધો">
+      <button type="button" role="tab" id="anTabCfl" aria-controls="anCfl" aria-selected="true" lang="en">CaratFineLux</button>
+      <button type="button" role="tab" id="anTabSol" aria-controls="anSol" aria-selected="false" tabindex="-1" lang="en">Style Of Life</button>
+    </div>
+    <p class="an-msg" id="anMsg" role="status" hidden></p>
+
+    <div class="an-panel" id="anCfl" role="tabpanel" aria-labelledby="anTabCfl">
+      <dl class="an-figs">
+        <div class="an-fig"><dt>Sheet માં જ્વેલર</dt><dd id="anLeads">—</dd></div>
+        <div class="an-fig"><dt>સંપર્ક થયો</dt><dd id="anContacted">—</dd></div>
+        <div class="an-fig"><dt>રસ બતાવ્યો</dt><dd id="anInterested">—</dd></div>
+        <div class="an-fig"><dt>ઓર્ડર</dt><dd id="anCflOrders">—</dd></div>
+        <div class="an-fig"><dt>મોકલવાના બાકી ઈમેલ</dt><dd id="anWaiting">—</dd></div>
+        <div class="an-fig"><dt>સ્ટોકમાં હીરા</dt><dd id="anStones">—</dd></div>
+        <div class="an-fig"><dt>સ્ટોકની કુલ કિંમત</dt><dd id="anStockValue">—</dd></div>
+      </dl>
+
+      <div class="an-pair">
+        <section class="an-block" aria-labelledby="anH1">
+          <h2 id="anH1">ગ્રાહકો ક્યાં પહોંચ્યા</h2>
+          <div class="an-bars" id="anFunnel"></div>
+        </section>
+        <section class="an-block" aria-labelledby="anH2">
+          <h2 id="anH2">સ્ટોક, રંગ પ્રમાણે</h2>
+          <div class="an-bars" id="anStockColour"></div>
+        </section>
+      </div>
+
+      <section class="an-block" aria-labelledby="anH3">
+        <h2 id="anH3">ગ્રાહકોનું live update</h2>
+        <div class="an-tablewrap">
+          <table class="an-table an-lead2">
+            <thead><tr><th>જ્વેલર</th><th>હાલત</th><th>ઈમેલ ગયો</th><th>નોંધ</th><th>ક્યાં</th></tr></thead>
+            <tbody id="anCustomers"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="an-block" aria-labelledby="anH4">
+        <h2 id="anH4">સેલર એજન્ટે શું કર્યું</h2>
+        <div class="an-tablewrap">
+          <table class="an-table">
+            <thead><tr><th>સમય</th><th>શું થયું</th><th>Run</th><th class="an-num">જવાબ</th><th class="an-num">Follow-up</th><th class="an-num">પહેલા ઈમેલ</th><th class="an-num">મોકલ્યા</th></tr></thead>
+            <tbody id="anLog"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="an-block" aria-labelledby="anH5">
+        <h2 id="anH5">મોકલવાના બાકી ઈમેલ</h2>
+        <div class="an-tablewrap an-narrow">
+          <table class="an-table an-lead2">
+            <thead><tr><th>કોને (website)</th><th>બન્યો</th></tr></thead>
+            <tbody id="anDrafts"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div class="an-panel" id="anSol" role="tabpanel" aria-labelledby="anTabSol" hidden>
+      <p class="an-note">છેલ્લા 30 દિવસ</p>
+      <div class="an-pair">
+        <section class="an-block" aria-labelledby="anS1">
+          <h2 id="anS1">Website</h2>
+          <dl class="an-figs">
+            <div class="an-fig"><dt>મુલાકાતી</dt><dd id="anVisitors">—</dd></div>
+            <div class="an-fig"><dt>પેજ જોયા</dt><dd id="anViews">—</dd></div>
+          </dl>
+          <div class="an-chart" id="anVisitsChart"></div>
+        </section>
+        <section class="an-block" aria-labelledby="anS2">
+          <h2 id="anS2">મુલાકાતી ક્યાંથી આવ્યા</h2>
+          <div class="an-bars" id="anSources"></div>
+        </section>
+      </div>
+      <div class="an-pair">
+        <section class="an-block" aria-labelledby="anS3">
+          <h2 id="anS3">Amazon</h2>
+          <dl class="an-figs">
+            <div class="an-fig"><dt>વેચાયેલા નંગ</dt><dd id="anAmzUnits">—</dd></div>
+            <div class="an-fig"><dt>વેચાણ</dt><dd id="anAmzSales">—</dd></div>
+            <div class="an-fig"><dt>Ads ખર્ચ</dt><dd id="anAmzAds">—</dd></div>
+            <div class="an-fig"><dt>Ads clicks</dt><dd id="anAmzClicks">—</dd></div>
+          </dl>
+          <div class="an-chart" id="anAmzChart"></div>
+        </section>
+        <section class="an-block" aria-labelledby="anS4">
+          <h2 id="anS4">Meta ads</h2>
+          <dl class="an-figs">
+            <div class="an-fig"><dt>ખર્ચ</dt><dd id="anMeta">—</dd></div>
+            <div class="an-fig"><dt>Link clicks</dt><dd id="anMetaClicks">—</dd></div>
+            <div class="an-fig"><dt>એક click નો ખર્ચ</dt><dd id="anMetaCpc">—</dd></div>
+          </dl>
+          <div class="an-chart" id="anMetaChart"></div>
+        </section>
+      </div>
+      <section class="an-block" aria-labelledby="anS5">
+        <h2 id="anS5">Etsy</h2>
+        <dl class="an-figs an-figs-2">
+          <div class="an-fig"><dt>ઓર્ડર (cancel સિવાય)</dt><dd id="anEtsy">—</dd></div>
+          <div class="an-fig"><dt>વેચાણ</dt><dd id="anEtsyRev">—</dd></div>
+        </dl>
+      </section>
+      <section class="an-block" aria-labelledby="anS6">
+        <h2 id="anS6">છેલ્લા ઓર્ડર</h2>
+        <div class="an-tablewrap">
+          <table class="an-table an-lead2">
+            <thead><tr><th>તારીખ</th><th>ક્યાં</th><th>હાલત</th><th>વસ્તુ</th><th class="an-num">નંગ</th><th class="an-num">રકમ</th></tr></thead>
+            <tbody id="anSolOrders"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </section>
 </main>
 
 <div class="ad-selbar" id="adSel" hidden>
@@ -180,5 +310,6 @@
 <script src="js/diamond-shapes.js"></script>
 <script src="js/diamonds.js"></script>
 <script src="js/admin.js"></script>
+<script src="js/admin-analysis.js"></script>
 </body>
 </html>
